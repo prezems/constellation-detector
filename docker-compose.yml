@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: cd
+      POSTGRES_PASSWORD: cd
+      POSTGRES_DB: cd
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cd -d cd"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://cd:cd@postgres:5432/cd
+      PLIKI_KATALOG: /dane/pliki
+      CD_WORKER: "1"
+      PORT_HOSTA: ${PORT_HOSTA:-8080}
+      LAN_ADRESY: ${LAN_ADRESY:-}
+    volumes:
+      - pliki:/dane/pliki
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+    environment:
+      LAN_ADRESY: ${LAN_ADRESY:-}
+      PORT_HOSTA: ${PORT_HOSTA:-8080}
+    ports:
+      - "0.0.0.0:${PORT_HOSTA:-8080}:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+  pliki:

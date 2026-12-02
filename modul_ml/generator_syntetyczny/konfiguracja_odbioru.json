@@ -1,0 +1,39 @@
+{
+  "rola": "odbior",
+  "opis": "Zestaw odbioru metryki rozpoznania i precyzji naprawy. Ziarno 1 i 500 kadrów w katalogu wyniki. Na tym zbiorze liczy się 80% i 95%. Nie uczy się na nim wag i nie dobiera progu obecności. Udział kadrów bez gwiazd jest zero. Osiemdziesiąt procent kadrów ma beczkę, każda gwiazda ma szum wielkości 0,3. Ponowne uruchomienie kasuje pliki txt w wyniki/kadry.",
+  "count": 500,
+  "seed": 1,
+  "output": "wyniki",
+  "udzial_kadrow_bez_gwiazd": 0,
+  "magnitude_limit": 6.5,
+  "hyg": "dane/hyg_v42.csv",
+  "figures": "dane/figury_western.json",
+  "geometria": {
+    "field_min_deg": 10.0,
+    "field_max_deg": 78.0,
+    "width_min_px": 1600,
+    "width_max_px": 4032,
+    "portrait_probability": 0.5,
+    "aspects": [[4, 3], [3, 2], [16, 9]],
+    "anchor_disk_fraction": 0.72,
+    "nominal_fwhm_px": 3.5,
+    "fwhm_clean_min_px": 2.147,
+    "fwhm_clean_max_px": 3.092,
+    "fwhm_phone_min_px": 4.742,
+    "fwhm_phone_max_px": 5.787,
+    "fwhm_phone_probability": 0.5
+  },
+  "szum": {
+    "centroid_sigma_px": 1.5,
+    "removal_fraction": 0.2,
+    "false_point_fraction": 0.1,
+    "saturation_brighter_than": 2.0,
+    "saturation_probability": 0.3,
+    "focal_scale_half_width": 0.05,
+    "point_ceiling": 1000,
+    "barrel_probability": 0.8,
+    "barrel_k1_min": -0.18,
+    "barrel_k1_max": -0.06,
+    "magnitude_sigma": 0.3
+  }
+}

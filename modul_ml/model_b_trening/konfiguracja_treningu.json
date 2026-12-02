@@ -1,0 +1,12 @@
+{
+  "format": "model_b_trening 1",
+  "konfiguracja_generatora": "modul_ml/generator_syntetyczny/konfiguracja_uczenia.json",
+  "pomiar_skokow": "modul_ml/triangulacja/pomiary/skoki_odcinka.json",
+  "epoki": 50,
+  "rozmiar_wsadu": 8,
+  "krok_uczenia": 0.001,
+  "ziarno": 0,
+  "urzadzenie": "cpu",
+  "katalog_wyjscia": "modul_ml/model_b_trening/wyniki",
+  "sufit_wagi_jedynki": 50
+}

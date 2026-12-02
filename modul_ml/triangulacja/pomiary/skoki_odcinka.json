@@ -1,0 +1,49 @@
+{
+  "format": "pomiar_skokow 1",
+  "definicja": {
+    "para": "Odcinek łamanej z pliku weryfikacji, którego oba końce zostały w pliku punktów.",
+    "dlugosc": "Liczba krawędzi na najkrótszej ścieżce w grafie Delaunaya kierunków.",
+    "graf": "Triangulacja pliku model_a 1. NMS i sufit są już w tym pliku.",
+    "nie_jest": "Mediana wszystkich par wierzchołków tej samej figury. To rozpiętość figury, którą składa solver."
+  },
+  "zestaw": {
+    "konfiguracja": "serwisy/generator_syntetyczny/konfiguracja_odbioru.json",
+    "katalog_kresek": "dane/figury_western.json",
+    "liczba_kadrow": 500,
+    "ziarno": 1
+  },
+  "wynik": {
+    "kadry": 500,
+    "kadry_z_grafem": 500,
+    "odmowy": {},
+    "odcinki": 10783,
+    "rozlaczone": 0,
+    "mediana": 2,
+    "p90": 4,
+    "maksimum": 11,
+    "udzial_do_1": 0.24065658907539647,
+    "udzial_do_2": 0.5920430306964667,
+    "udzial_do_3": 0.8184178799962905,
+    "rozklad": {
+      "1": 2595,
+      "2": 3789,
+      "3": 2441,
+      "4": 1241,
+      "5": 499,
+      "6": 135,
+      "7": 48,
+      "8": 21,
+      "9": 3,
+      "10": 7,
+      "11": 4
+    }
+  },
+  "decyzja": {
+    "warstwy": 3,
+    "szerokosc_stanu": 64,
+    "agregacja": "suma",
+    "polaczenie_rezydualne_od_warstwy": 2,
+    "skrocenie_grafu": false,
+    "powod": "Mediana ścieżki wzdłuż odcinka łamanej jest nie większa niż 3. Trzy warstwy są dopuszczone. Grafu się nie skraca i warstw się nie dokłada."
+  }
+}

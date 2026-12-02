@@ -1,0 +1,12 @@
+Stellarium, kultura nieba western. Łamane HIP, nie granice IAU.
+Źródło: https://github.com/Stellarium/stellarium-skycultures/blob/014fbb5e59233d133c22f9811af96b67d05a95c9/western/index.json
+Commit: 014fbb5e59233d133c22f9811af96b67d05a95c9
+Skrót SHA-256 źródła: a861accd345249a185a5ecfc2a516f34291c0aa52f4bb8d8337ffc53e9cef6b9
+Autorzy: Stellarium team
+Licencja: CC BY-SA (wersja niepodana przez kulturę western)
+Opis licencji: https://github.com/Stellarium/stellarium-skycultures/blob/014fbb5e59233d133c22f9811af96b67d05a95c9/western/description.md
+
+Plik dane/figury_western.json jest wyciągiem tych łamanych
+(schema constellation_lab.constellation_lines.v1). Dołączone w nim
+współrzędne gwiazd pochodzą z HYG v4.1, licencja CC BY-SA 4.0.
+Generator bierze położenie z dane/hyg_v42.csv, a kreski z tego pliku.

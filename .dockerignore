@@ -1,0 +1,16 @@
+# Kontekst budowy to korzeń repozytorium.
+# Te katalogi są duże albo zbędne w obrazie i nie mogą wejść do kontekstu.
+modul_ml_testy
+obsoleted_serwisy
+Constellation Datasest
+ml
+wyniki
+.git
+**/__pycache__
+**/.pytest_cache
+frontend/node_modules
+frontend/dist
+backend/pliki
+backend/.pytest_cache
+dane/przykladowe_zdjecia
+**/*.db
