@@ -1,0 +1,11 @@
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.env
+dist/
+.vite/
+backend/pliki/*.db
+backend/pliki/users/

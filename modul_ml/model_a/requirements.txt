@@ -1,0 +1,4 @@
+numpy>=1.26
+photutils>=1.12
+Pillow>=10
+pillow-heif>=1.8

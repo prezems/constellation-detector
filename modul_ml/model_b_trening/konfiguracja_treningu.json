@@ -1,0 +1,11 @@
+{
+  "format": "model_b_trening 1",
+  "epoki": 50,
+  "rozmiar_wsadu": 8,
+  "krok_uczenia": 0.001,
+  "ziarno": 0,
+  "urzadzenie": "cpu",
+  "katalog_kadrow": "modul_ml/generator_syntetyczny/wyniki/kadry",
+  "katalog_kresek": "dane/figury_western.json",
+  "katalog_wyjscia": "modul_ml/model_b_trening/wyniki"
+}
