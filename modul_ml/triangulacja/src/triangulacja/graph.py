@@ -1,16 +1,4 @@
-"""Cechy węzłów i zapis grafu `model_b_graf 1`.
-
-Ten moduł spina odczyt pliku z geometrią i oddaje jeden obiekt grafu albo
-jego odmowę. Do triangulacji wchodzi co najwyżej 80 najjaśniejszych
-detekcji. Węzeł i po tym cięciu nie jest już wierszem i pliku: pole
-`wiersze` trzyma pierwotny numer. Sieć czyta trzy tablice: cechy, krawędzie
-i kąty, już na tym cięciu. Macierz K służy tylko do zbudowania promieni
-i do pliku grafu nie wchodzi. HIP i nazwa figury też nie: model B ich nie dostaje.
-
-Odmowa jest poprawnym wynikiem. Plik JSON wtedy powstaje, z pustymi
-krawędziami, a model B na nim nie startuje. Wyjątek zostaje dla tekstu,
-który nie jest kontraktem `model_a 1`.
-"""
+"""Cechy węzłów i zapis grafu `model_b_graf 1`."""
 
 import json
 from dataclasses import dataclass
@@ -31,20 +19,7 @@ DEGENERATE = "zdegenerowany"
 
 @dataclass(frozen=True)
 class ModelBGraph:
-    """Graf jednego kadru albo odmowa, gdy triangulacji nie ma.
-
-    `refusal` jest pustym napisem, gdy krawędzie powstały. Inaczej jest
-    jedną ze stałych `TOO_FEW`, `NO_CAMERA`, `BAD_FLUX`, `DEGENERATE`.
-    `m10` jest 10. percentylem wielkości instrumentalnych na tym kadrze.
-    Zostaje None, gdy percentyla nie ma z czego policzyć: przy złym
-    strumieniu i przy pustej liście punktów. `features` to pary
-    (m − m10, bit saturacji), w kolejności punktów wejścia. `edges` to
-    pary (źródło wiadomości, cel wiadomości). `angles` jest z nimi
-    równoliczne i trzyma (A1, B1, A2, B2). Przy każdej odmowie obie
-    ostatnie krotki są puste. `rows` to pierwotne numery wierszy detekcji,
-    po jednym na węzeł, w kolejności węzłów. Krawędź wskazuje węzeł, nie
-    ten numer.
-    """
+    """Graf jednego kadru albo odmowa, gdy triangulacji nie ma."""
 
     refusal: str
     m10: float | None
@@ -57,9 +32,6 @@ class ModelBGraph:
 def build_graph(text: str, camera=None) -> ModelBGraph:
     """Składa graf modelu B z tekstu `model_a 1`.
 
-    Kolejność kontroli jest wiążąca, bo późniejszy krok zużywa wynik
-    wcześniejszego:
-
     1. Strumień. Bez dodatniego, skończonego `flux` logarytm wielkości
        nie istnieje, więc cechy całego kadru odpadają.
     2. Liczba punktów. Mniej niż trzy i sekcji triangulacji się nie
@@ -70,11 +42,7 @@ def build_graph(text: str, camera=None) -> ModelBGraph:
        już są. `camera` jest próbą ogniskowej z siatki pola, gdy plik
        macierzy nie ma.
     5. Qhull. Współliniowe albo pokrywające się kierunki dają odmowę
-       `zdegenerowany`, z cechami zostawionymi w pliku.
-
-    Uszkodzony plik nie dochodzi do tej listy. `read_model_a` rzuca
-    `ValueError` wcześniej.
-    """
+       `zdegenerowany`, z cechami zostawionymi w pliku."""
 
     frame = read_model_a(text)
     if _bad_flux(frame):
@@ -117,14 +85,7 @@ def build_graph(text: str, camera=None) -> ModelBGraph:
 
 
 def render_json(graph: ModelBGraph) -> str:
-    """Składa graf w JSON UTF-8 zakończony znakiem nowej linii.
-
-    Kolejność kluczy jest częścią kontraktu i jest taka jak w przykładzie
-    z dokumentacji. Kąty równe wartownikowi −1 są zapisywane jako liczba
-    całkowita, tak jak bit saturacji. Pozostałe kąty i różnice wielkości
-    zostają liczbami zmiennoprzecinkowymi. `allow_nan` jest wyłączone:
-    NaN w pliku udawałby liczbę, a loader dostałby wartość spoza radianów.
-    """
+    """Składa graf w JSON UTF-8 zakończony znakiem nowej linii."""
 
     if len(graph.edges) != len(graph.angles):
         raise ValueError("Liczba krawędzi nie zgadza się z liczbą wektorów kątów.")
@@ -144,13 +105,7 @@ def render_json(graph: ModelBGraph) -> str:
 
 
 def _bad_flux(frame: FramePoints) -> bool:
-    """Mówi, czy którykolwiek strumień nie nadaje się do logarytmu.
-
-    Pusta lista nie jest złym strumieniem. Jest osobno odmową
-    `za_malo_punktow`. Niedodatni albo nieliczbowy `flux` psuje wielkość
-    wszystkich węzłów, bo percentyl liczy się z całego kadru. Dlatego
-    jeden taki punkt kasuje cechy, a nie tylko własny wiersz.
-    """
+    """Mówi, czy którykolwiek strumień nie nadaje się do logarytmu."""
 
     if not frame.points:
         return False
@@ -159,21 +114,7 @@ def _bad_flux(frame: FramePoints) -> bool:
 
 
 def _features(frame: FramePoints, rows: tuple[int, ...]) -> tuple[float, tuple[tuple[float, int], ...]]:
-    """Liczy m10 i parę (m − m10, bit) dla zostawionych wierszy.
-
-    `rows` jest numerami sprzed cięcia do 80 najjaśniejszych. Percentyl
-    jest liczony tylko z nich, nie ze słabych punktów, które do grafu
-    nie weszły. Kolejność par jest kolejnością `rows`.
-
-    Wielkość instrumentalna ściąga z jasności czas naświetlania i ISO,
-    bo ten sam czynnik stoi w każdym `flux` i w różnicy dwóch wielkości
-    się skraca. Percentyl jest liniowy: pozycja 0,1 · (N − 1) w wielkości
-    uporządkowanej rosnąco, z wagą między sąsiednimi próbkami. To jest
-    `numpy.percentile(..., 10, method="linear")`. Dziesiąty percentyl
-    wielkości jest jasną stroną rozkładu, bo wielkość rośnie ku słabym
-    gwiazdom. Jest tym samym punktem co 90. percentyl strumienia.
-    Bit saturacji przechodzi z pliku bez przeliczenia.
-    """
+    """Liczy m10 i parę (m − m10, bit) dla zostawionych wierszy."""
 
     flux = np.array([frame.points[index].flux for index in rows], dtype=np.float64)
     # SPOZA: m = −2,5 log10(flux), cecha to m − m10 i bit saturacji.
@@ -211,12 +152,7 @@ def _refused(
 
 
 def _angle_token(value: float) -> float | int:
-    """Zamienia wartownik kąta na całkowite −1. Prawdziwy kąt zostawia jako float.
-
-    W JSON liczba −1.0 i liczba −1 wyglądają inaczej. Kontrakt używa
-    całkowitej, tak jak bit saturacji, żeby loader odróżnił brak ściany
-    od zmierzonego kąta bez zgadywania tolerancji.
-    """
+    """Zamienia wartownik kąta na całkowite −1. Prawdziwy kąt zostawia jako float."""
 
     if value == SENTINEL:
         return -1

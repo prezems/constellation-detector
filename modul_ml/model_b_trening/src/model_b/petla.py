@@ -1,25 +1,4 @@
-"""Pętla ucząca: epoki na kadrach z grafem, zapis ostatniej epoki.
-
-Optymalizator to Adam z krokiem z pliku konfiguracji i z zerowym
-wygaszaniem wag. Procedura nie nazywa optymalizatora. Wygaszanie wag
-ściągałoby logity do zera, a same zera są właśnie tą pomyłką, przed którą
-istnieje waga klas. Dlatego składnik wygaszania jest zapisany jako zero,
-a nie pominięty jako domyślne ustawienie biblioteki.
-
-Ziarno PyTorch dotyczy wyłącznie losowania wag początkowych. Kolejność
-kadrów w epoce losuje biblioteka standardowa, ziarnem `ziarno + numer
-epoki`. Dwa niezależne ciągi sprawiają, że dopisanie komunikatu albo
-zmiana kolejności operacji na tensorach nie przestawia porządku kadrów,
-a przestawienie porządku nie zmienia wag startowych.
-
-Urządzenie domyślne to CPU. Sieć ma 27675 wag. Taka liczba nie wypełnia
-karty graficznej, a przenoszenie małych kadrów między pamięciami tylko
-dodaje kopiowanie. `cuda` w pliku jest możliwe, gdy instalacja PyTorcha
-ją widzi. Brak CUDA przy `urzadzenie: cuda` jest błędem, nie cichym
-zejściem na procesor: przebieg ma liczyć to, co jest napisane w pliku.
-
-Pętla nie generuje kadrów, nie liczy solvera i nie ogłasza 80% ani 95%.
-"""
+"""Pętla ucząca: epoki na kadrach z grafem, zapis ostatniej epoki."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -44,11 +23,7 @@ WEIGHT_FORMAT = "model_b_wagi 3"
 
 @dataclass(frozen=True)
 class TrainResult:
-    """Ścieżki zapisu i numer ostatniej epoki.
-
-    `checkpoint` jest plikiem `wagi.pt`. `sidecar` jest czytelnym opisem
-    obok, w `wagi.json`.
-    """
+    """Ścieżki zapisu i numer ostatniej epoki."""
 
     checkpoint: Path
     sidecar: Path
@@ -57,15 +32,7 @@ class TrainResult:
 
 
 def train(config_path: Path | str) -> TrainResult:
-    """Uczy wagi i zapisuje ostatnią epokę.
-
-    Start odpada, zanim powstanie pierwszy tensor, gdy katalogu kadrów nie
-    ma. Generowanie kadrów jest osobnym uruchomieniem generatora. Ta funkcja
-    go nie zastępuje.
-
-    Plik końcowy `wagi.pt` jest kopią ostatniej epoki. Przerwany
-    przebieg zostawia ostatnią skończoną epokę, nie pół kroku.
-    """
+    """Uczy wagi i zapisuje ostatnią epokę."""
 
     config = load_training_config(config_path)
     _require_device(config)
@@ -129,21 +96,7 @@ def run_epoch(
     device: torch.device,
     seed: int,
 ) -> float:
-    """Jedno przejście po kadrach uczących. Zwraca stratę złożoną po węzłach.
-
-    Kolejność jest losowana ziarnem `seed`, innym w każdej epoce. Wsad
-    jest grupą całych kadrów, nie zlepkiem węzłów z różnych nieb. Zlepienie
-    dodałoby krawędzie między zdjęciami albo wymusiło padding. Każdy kadr
-    idzie własnym przekazem. Część węzłowa dzieli się przez liczbę węzłów
-    epoki.
-
-    Kadr z odmową podnosi błąd. Ciche pominięcie w środku epoki zmieniłoby
-    liczbę kroków bez śladu w wywołaniu.
-
-    Część węzłowa nie jest średnią ze średnich wsadów. Każdy wsad dokłada
-    sumę swoich składników węzłowych, a na końcu całość dzieli się przez
-    wszystkie węzły epoki.
-    """
+    """Jedno przejście po kadrach uczących. Zwraca stratę złożoną po węzłach."""
 
     if batch_size < 1:
         raise ValueError("Rozmiar wsadu musi być dodatni.")
@@ -177,14 +130,7 @@ def run_epoch(
 
 
 def load_checkpoint(path: Path | str, device: str = "cpu") -> tuple[ModelB, dict]:
-    """Wczytuje wagi zapisane przez tę pętlę i zostawia sieć w trybie ewaluacji.
-
-    `weights_only` jest wyłączone, bo plik niesie słownik z listami
-    identyfikatorów i z opisem progu, nie sam tensor. Plik pochodzi
-    z tego modułu. Cudzego pliku `.pt` tą funkcją się nie otwiera.
-    Niezgodny format albo niezgodny kształt głowy jest błędem: archiwum
-    wag sprzed głowy obecności ma format 1 i do tej sieci nie pasuje.
-    """
+    """Wczytuje wagi zapisane przez tę pętlę i zostawia sieć w trybie ewaluacji."""
 
     payload = torch.load(Path(path), map_location=device, weights_only=False)
     if not isinstance(payload, dict) or payload.get("format") != WEIGHT_FORMAT:
@@ -197,11 +143,7 @@ def load_checkpoint(path: Path | str, device: str = "cpu") -> tuple[ModelB, dict
 
 
 def _require_device(config: TrainingConfig) -> None:
-    """Odmawia CUDA, gdy ta instalacja PyTorcha jej nie widzi.
-
-    Ciche przejście na CPU zapisałoby w pliku wag urządzenie inne niż to,
-    które policzyło przebieg. Plik ma mówić prawdę o kroku, który poszedł.
-    """
+    """Odmawia CUDA, gdy ta instalacja PyTorcha jej nie widzi."""
 
     if config.device == "cuda" and not torch.cuda.is_available():
         raise ValueError(
@@ -211,12 +153,7 @@ def _require_device(config: TrainingConfig) -> None:
 
 
 def _dump(model: ModelB, opis: dict, checkpoint: Path, sidecar: Path) -> tuple[Path, Path]:
-    """Zapisuje ten sam opis do torch i do JSON.
-
-    Tensory idą na CPU, żeby plik dało się czytać na maszynie bez karty,
-    nawet gdy krok liczył się na CUDA. JSON dostaje polskie znaki i końcówkę
-    linii LF, tak jak reszta plików tego katalogu.
-    """
+    """Zapisuje ten sam opis do torch i do JSON."""
 
     torch.save(
         {

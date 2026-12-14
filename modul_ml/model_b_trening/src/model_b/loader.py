@@ -1,31 +1,4 @@
-"""Skleja wiersz grafu z wierszem weryfikacji po indeksie punktu.
-
-Plik punktów `model_a 1` i plik `weryfikacja 1` opisują ten sam kadr.
-Generator zapisuje punkty w obu w tej samej kolejności. Triangulacja
-buduje graf bez przestawiania tej listy: węzeł i jest punktem i.
-Etykieta węzła i jest wierszem detekcji zapisanym w polu `wiersze` grafu.
-Po cięciu do 80 najjaśniejszych nie jest już wierszem i.
-Innego klucza łączenia nie ma. HIP nie jest kluczem, bo szum HIP nie
-ma, a ten sam HIP potrafi należeć do dwóch figur. Pozycja w pliku jest
-jednoznaczna.
-
-Do sieci jadą tylko cechy, krawędzie i kąty. Z weryfikacji jadą trzy
-tensory etykiet: 88 figur, bit szumu, bit gwiazdy pola. Numer HIP,
-rektascensja, deklinacja, wielkość katalogowa, macierz obrotu i pole
-`cel` są czytane tylko o tyle, o ile trzeba je minąć albo sprawdzić,
-że plik jest kompletny. Do tensora sieci nie wchodzą. `cel` jest figurą,
-na którą generator wycelował kadr, a nie zbiorem figur, które na kadrze
-wystąpiły. Sąsiad celu też jest jedynką, gdy jego HIP stoi w łamanej.
-
-Wiersze `poza_zbiorem` nie są węzłami. To gwiazdy, których w pliku
-punktów nie ma. Doklejenie ich do grafu zrobiłoby etykietę bez detekcji
-i rozjechałoby indeksy z plikiem Modelu A.
-
-Kolejność 88 głów jest kolejnością kluczy `constellations` w
-`dane/figury_western.json`, polem `source_id`. Plik weryfikacji powtarza
-tę listę w linii `figury:`. Różnica na którejkolwiek pozycji jest błędem
-pary plików, nie okazją do przestawienia głowy.
-"""
+"""Skleja wiersz grafu z wierszem weryfikacji po indeksie punktu."""
 
 from __future__ import annotations
 
@@ -50,23 +23,7 @@ _POINT_HEADER = "punkty: x y flux saturacja hip ra_h dec_deg mag szum gwiazda_po
 
 @dataclass
 class FrameSample:
-    """Jeden kadr po sklejeniu, gotowy do straty albo do puli.
-
-    `number` pochodzi z nazwy pliku, nie z pola `cel`. `name` jest rdzeniem
-    nazwy (`0001`) i musi równać się polu `kadr` weryfikacji. `seed` jest
-    ziarnem zapisanym w tym pliku. Pętla porównuje je z manifestem.
-
-    `refusal` puste znaczy, że graf ma krawędzie i sieć może liczyć.
-    Niepuste jest tekstem odmowy triangulacji (`za_malo_punktow`,
-    `brak_kamery`, `zly_strumien`, `zdegenerowany`). Etykiety i tak są
-    wypełnione, bo da się powiedzieć, czym punkty były. Strata ich nie
-    bierze: bez krawędzi przekaz nie ma czego nieść.
-
-    `features` ma kształt [N, 2], `source` i `target` kształt [E] i typ
-    całkowity, `angles` kształt [E, 4]. `figures` ma kształt [N, 88]
-    i wartości 0 albo 1. `noise` i `field` mają kształt [N].
-    `figure_ids[k]` jest nazwą kolumny k w `figures`.
-    """
+    """Jeden kadr po sklejeniu, gotowy do straty albo do puli."""
 
     number: int
     name: str
@@ -82,12 +39,7 @@ class FrameSample:
     figure_ids: tuple[str, ...]
 
     def __post_init__(self) -> None:
-        """Sprawdza kształty tensorów sklejonego kadru, zanim wejdą do pętli.
-
-        Numer kadru musi być dodatni. Etykieta figur ma 88 kolumn. Cechy
-        mają dwie liczby na węzeł. Bity szumu i gwiazdy pola mają tyle
-        pozycji, ile jest węzłów. Źródło i cel krawędzi mają tę samą długość.
-        """
+        """Sprawdza kształty tensorów sklejonego kadru, zanim wejdą do pętli."""
 
         if self.number < 1:
             raise ValueError(f"Numer kadru musi być dodatni, a jest {self.number}.")
@@ -123,18 +75,7 @@ class FrameSample:
 
 
 def figure_ids_from_catalog(path: Path | str) -> tuple[str, ...]:
-    """Czyta `source_id` w kolejności kluczy kultury western.
-
-    Kolejność kluczy obiektu JSON jest kolejnością głów. Plik nie jest
-    listą, więc sortowanie alfabetyczne dałoby inną oś niż generator,
-    który idzie po kluczach tak, jak leżą w tekście. Python od 3.7
-    zachowuje tę kolejność przy `json.loads`.
-
-    Funkcja nie sprawdza łamanych. To robi generator przy rysowaniu kadru.
-    Tutaj wystarczy oś etykiety: 88 identyfikatorów, bez powtórzeń, ze
-    schematem `constellation_lab.constellation_lines.v1`. Inny schemat
-    byłby innym katalogiem kresek, a wagi są przywiązane do western.
-    """
+    """Czyta `source_id` w kolejności kluczy kultury western."""
 
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if data.get("schema") != _SCHEMA:
@@ -162,24 +103,7 @@ def figure_ids_from_catalog(path: Path | str) -> tuple[str, ...]:
 
 
 def load_directory(directory: Path | str, figure_ids: tuple[str, ...]) -> tuple[FrameSample, ...]:
-    """Wczytuje wszystkie pary `NNNN.txt` i `NNNN.weryfikacja.txt`.
-
-    Innych plików w katalogu nie bierze. `manifest.txt` nie jest kadrem.
-    Plik weryfikacji nie jest plikiem punktów, bo jego nazwa nie jest
-    samymi cyframi przed `.txt`. Brak pary jest błędem: kadr bez etykiety
-    nie ma straty, a ciche pominięcie zmniejszyłoby zbiór względem manifestu.
-
-    Graf powstaje w tym wywołaniu, z tekstu punktów, przez triangulację.
-    Osobnego JSON grafu trening nie wymaga. Drugi zapis tych samych kątów
-    mógłby się rozjechać z kodem, który kąty liczy. Jedna funkcja
-    `build_graph` zostaje źródłem wiersza grafu.
-
-    Przy co najmniej 500 plikach wypisuje postęp co 500. Mniejszy katalog
-    jest milczący, żeby test pary plików nie zaśmiecał wyjścia. Wczytanie
-    kilku tysięcy kadrów liczy Delaunaya raz i trzyma tensory do końca
-    pętli. Liczenie siatki od nowa w każdej epoce powtarzałoby ten sam
-    koszt bez zmiany danych.
-    """
+    """Wczytuje wszystkie pary `NNNN.txt` i `NNNN.weryfikacja.txt`."""
 
     folder = Path(directory)
     if not folder.is_dir():
@@ -206,14 +130,7 @@ def load_directory(directory: Path | str, figure_ids: tuple[str, ...]) -> tuple[
 def load_pair(
     points_path: Path | str, verification_path: Path | str, figure_ids: tuple[str, ...]
 ) -> FrameSample:
-    """Skleja jedną parę plików. Numer kadru bierze z nazwy, nie z treści.
-
-    Rdzeń `0010` daje numer 10, czyli kadr progu obecności i długości listy.
-    Pole `kadr` w weryfikacji musi być tym samym rdzeniem. Para o dwóch
-    różnych nazwach jest złożeniem dwóch nieb, nawet gdy liczebność punktów
-    przypadkiem się zgadza. Nazwa może mieć więcej niż cztery cyfry, gdy
-    zestaw ma więcej niż 9999 kadrów.
-    """
+    """Skleja jedną parę plików. Numer kadru bierze z nazwy, nie z treści."""
 
     points_file = Path(points_path)
     match = _POINT_FILE.match(points_file.name)
@@ -238,14 +155,7 @@ def join_texts(
     number: int,
     stem: str,
 ) -> FrameSample:
-    """Buduje graf z tekstu punktów i dokleja etykiety z tekstu weryfikacji.
-
-    Najpierw powstaje graf, potem parse obu list punktów. Porównanie
-    współrzędnych idzie po parse, nie po surowym tekście: ten sam float
-    zapisany z inną liczbą miejsc po przecinku nadal jest tym samym
-    punktem. Próg jest ciaśniejszy niż piksel, więc zamiana dwóch gwiazd
-    miejscami nie przejdzie. Szczegóły progów są w `join_frame`.
-    """
+    """Buduje graf z tekstu punktów i dokleja etykiety z tekstu weryfikacji."""
 
     from triangulacja.graph import build_graph
     from triangulacja.read import read_model_a
@@ -262,21 +172,7 @@ def join_texts(
 
 
 def join_frame(graph, verification, points: FramePoints, figure_ids: tuple[str, ...], number: int) -> FrameSample:
-    """Skleja gotowy graf z już odczytaną weryfikacją.
-
-    Węzeł i grafu dostaje etykietę wiersza `rows[i]` pliku punktów. Po cięciu
-    do 80 najjaśniejszych węzeł i nie jest już wierszem i. Sprawdzenia po drodze:
-
-    - lista `figury` w nagłówku jest dokładnie listą `source_id` katalogu,
-    - każdy numer wiersza wskazuje punkt, którego x, y, strumień i bit
-      saturacji zgadzają się z weryfikacją,
-    - bit saturacji w cesze grafu jest tym samym bitem,
-    - szum, gwiazda pola i lista figur wykluczają się tak, jak w sekcji 3.3.
-
-    HIP z wiersza jest sprawdzany tylko jako kolumna (`-` albo liczba)
-    i odrzucany. Zostawienie go w `FrameSample` dawałoby pętli pokusę,
-    żeby podać go sieci. Obiekt, który go nie ma, tej pomyłki nie uniesie.
-    """
+    """Skleja gotowy graf z już odczytaną weryfikacją."""
 
     if verification.figure_ids != tuple(figure_ids):
         _order_error(verification.figure_ids, tuple(figure_ids))
@@ -361,11 +257,7 @@ def join_frame(graph, verification, points: FramePoints, figure_ids: tuple[str, 
 
 @dataclass(frozen=True)
 class VerificationPoint:
-    """Jeden wiersz sekcji punktów weryfikacji, bez HIP i bez współrzędnych nieba.
-
-    HIP był w pliku i został odrzucony przy parse. Zostają liczby potrzebne
-    do sklejenia z grafem (x, y, strumień, saturacja) i etykieta sekcji 3.3.
-    """
+    """Jeden wiersz sekcji punktów weryfikacji, bez HIP i bez współrzędnych nieba."""
 
     x: float
     y: float
@@ -378,14 +270,7 @@ class VerificationPoint:
 
 @dataclass(frozen=True)
 class Verification:
-    """Nagłówek i punkty pliku `weryfikacja 1`.
-
-    `figure_ids` jest linią `figury:` w kolejności pliku. Odcinki i sekcja
-    `poza_zbiorem` nie wchodzą do tego obiektu. Odcinek mówi, które pary
-    zostały narysowane w narzucie generatora. Przynależność węzła do figury
-    jest listą przy punkcie, także wtedy, gdy drugi koniec odcinka wypadł
-    z kadru i odcinka już nie ma.
-    """
+    """Nagłówek i punkty."""
 
     name: str
     seed: int
@@ -394,18 +279,7 @@ class Verification:
 
 
 def read_verification(text: str) -> Verification:
-    """Czyta kontrakt `weryfikacja 1` do listy punktów w zapisanej kolejności.
-
-    Nagłówek idzie do linii `punkty:`. Potem jest dokładnie tyle wierszy,
-    ile mówi `liczba`, a następna treść musi zaczynać sekcję `odcinki:`.
-    Dzięki temu wiersz z `poza_zbiorem`, który leży jeszcze dalej, nie
-    staje się dodatkowym węzłem, nawet gdy ktoś zwiększy `liczba`.
-
-    Lewa strona wiersza ma 10 kolumn. Kolumna HIP, rektascensji, deklinacji
-    i wielkości katalogowej jest sprawdzana co do kształtu (`-` albo liczba),
-    żeby przesunięcie kolumn nie wstawiło wielkości widomej w bit szumu.
-    Wartości tych czterech kolumn nie są zwracane.
-    """
+    """Czyta kontrakt `weryfikacja 1` do listy punktów w zapisanej kolejności."""
 
     if text.startswith("\ufeff"):
         text = text[1:]
@@ -465,27 +339,14 @@ def read_verification(text: str) -> Verification:
 
 
 def _binary(name: str, tensor: Tensor) -> None:
-    """Sprawdza, że tensor etykiety zawiera tylko 0 i 1.
-
-    Wartość pośrednia nie jest miękką etykietą tej sieci. Procedura daje
-    jedynkę albo zero. Połówka przeszłaby przez entropię jak pewność 1/2
-    i rozjechała licznik jedynek, z którego bierze się waga.
-    """
+    """Sprawdza, że tensor etykiety zawiera tylko 0 i 1."""
 
     if tensor.numel() and not torch.logical_or(tensor == 0, tensor == 1).all():
         raise ValueError(f"Tensor {name} ma wartość inną niż 0 albo 1.")
 
 
 def _check_label(name: str, index: int, row: VerificationPoint) -> None:
-    """Egzekwuje wykluczanie się trzech rodzajów węzła z sekcji 3.3.
-
-    Wierzchołek ma co najmniej jedną figurę oraz zero przy szumie i przy
-    gwieździe pola. Gwiazda pola ma jedynkę tylko przy gwieździe pola.
-    Szum ma jedynkę tylko przy szumie. Oba bity naraz nie opisują żadnego
-    z tych trzech przypadków. Wierzchołek bez figury też nie: samo zero
-    na 88 głowach nie mówi, czy węzeł jest szumem, czy gwiazdą pola, i
-    właśnie dlatego te dwie głowy istnieją jako osobne jedynki.
-    """
+    """Egzekwuje wykluczanie się trzech rodzajów węzła"""
 
     where = f"{name}, wiersz {index}"
     if row.noise not in (0, 1) or row.field not in (0, 1) or row.saturation not in (0, 1):
@@ -517,12 +378,7 @@ def _order_error(got: tuple[str, ...], expected: tuple[str, ...]) -> None:
 
 
 def _header_key(line: str, header: dict[str, str]) -> str:
-    """Zwraca etykietę przed pierwszym dwukropkiem.
-
-    Dzielenie tylko na pierwszym dwukropku zostawia w wartości dwukropki,
-    gdyby się pojawiły. Pusta albo powtórzona etykieta jest błędem: druga
-    kopia cicho nadpisałaby listę figur.
-    """
+    """Zwraca etykietę przed pierwszym dwukropkiem."""
 
     if ":" not in line:
         raise ValueError("Linia nagłówka weryfikacji nie ma dwukropka.")
@@ -541,13 +397,7 @@ def _header_value(line: str) -> str:
 
 
 def _split_figures(text: str, where: str) -> tuple[str, ...]:
-    """Dzieli listę identyfikatorów po średniku. Pusty składnik jest błędem.
-
-    Średnik jest separatorem, bo identyfikator ma spacje (`CON western Ori`).
-    Kreska w tym miejscu nie jest identyfikatorem. W nagłówku kreski być
-    nie powinno. Przy punkcie kreska oznacza brak figur i jest obsługiwana
-    osobno, zanim ta funkcja zostanie wywołana.
-    """
+    """Dzieli listę identyfikatorów po średniku. Pusty składnik jest błędem."""
 
     parts = tuple(part.strip() for part in text.split(";"))
     if any(not part or part == "-" for part in parts):
@@ -558,13 +408,7 @@ def _split_figures(text: str, where: str) -> tuple[str, ...]:
 
 
 def _point_row(line: str, figure_ids: tuple[str, ...], index: int) -> VerificationPoint:
-    """Czyta jeden wiersz punktu. Indeks w komunikacie jest numerem węzła.
-
-    Rozdzielacz ` | ` odcina listę figur od liczb. Figury mają spacje
-    w identyfikatorze, więc zwykły podział po białych znakach zlałby je
-    z kolumnami. Brak rozdzielacza jest błędem układu, nie pustą listą.
-    Pusta przynależność jest kreską po rozdzielaczu.
-    """
+    """Czyta jeden wiersz punktu. Indeks w komunikacie jest numerem węzła."""
 
     if " | " not in line:
         raise ValueError(f"Wiersz {index}: brak rozdzielacza ' | ' przed listą figur.")
@@ -596,11 +440,7 @@ def _point_row(line: str, figure_ids: tuple[str, ...], index: int) -> Verificati
 
 
 def _bit(token: str, _index: int, name: str) -> int:
-    """Czyta bit 0 albo 1. Inna liczba nie jest stanem pośrednim.
-
-    Numer wiersza dokleja wołający, razem z nazwą kadru. Tutaj zostaje
-    tylko nazwa bitu, żeby komunikat nie powtarzał numeru dwa razy.
-    """
+    """Czyta bit 0 albo 1. Inna liczba nie jest stanem pośrednim."""
 
     if token not in ("0", "1"):
         raise ValueError(f"{name} ma być 0 albo 1, a jest {token}.")
@@ -608,13 +448,7 @@ def _bit(token: str, _index: int, name: str) -> int:
 
 
 def _hip_token(token: str, _index: int) -> None:
-    """Sprawdza kolumnę HIP i nic nie zwraca.
-
-    Kreska jest szumem albo gwiazdą bez numeru. Liczba całkowita jest
-    numerem katalogowym. Tekst w tej kolumnie znaczy, że kolumny się
-    przesunęły. Sam numer nie jest etykietą uczenia: lokalny „drugi
-    wierzchołek figury” i pełny HIP należą do solvera, który umie odmówić.
-    """
+    """Sprawdza kolumnę HIP"""
 
     if token == "-":
         return
@@ -625,12 +459,7 @@ def _hip_token(token: str, _index: int) -> None:
 
 
 def _optional_float(token: str, _index: int, name: str) -> None:
-    """Sprawdza, że kolumna katalogowa jest kreską albo liczbą, i ją porzuca.
-
-    Szum nie ma rektascensji. Kreska jest wtedy legalna. Liczba też jest
-    legalna przy prawdziwej gwieździe. Ani jedna, ani druga nie wchodzi
-    do cechy: wielkość z HYG na wejściu sieci nie występuje.
-    """
+    """Sprawdza, że kolumna katalogowa jest kreską albo liczbą."""
 
     if token == "-":
         return

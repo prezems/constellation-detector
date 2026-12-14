@@ -1,21 +1,3 @@
-"""Jeden kadr: geometria, gwiazdy w polu, budżet szumu, etykiety.
-
-Czysty rzut jest w `sky.py`. Tutaj dochodzi losowanie kadru i te składniki
-szumu, które wymienia REQ-CD-B-FUN-10, i żadne inne. Kolejność losowań
-jest częścią ziarna. Przestawienie wywołań generatora liczb zmieni pliki
-przy tym samym ziarnie, choć każdy z kroków z osobna zostanie poprawny.
-
-Strumień z wielkości widomej jest odwróceniem wzoru m = -2,5 log10(flux)
-z sekcji 3.1 procedury. To prawo Pogsona zapisane w drugą stronę. Nie ma
-tu wywołania biblioteki fotometrycznej.
-
-Scalanie par bliższych niż jedno FWHM idzie za sekcją 2.3 i za progiem
-ostrym z `merge_close` w `serwisy/model_a/src/model_a/detect/find.py`:
-odległość równa FWHM pary nie scala. Szkielet zbiorów rozłącznych jest
-zapisany tutaj, żeby generator nie wciągał OpenCV ani photutils. Nie jest
-wklejką z zewnętrznego wątku.
-"""
-
 from dataclasses import dataclass
 import math
 
@@ -35,10 +17,8 @@ from generator_syntetyczny.sky import (
 
 # Geometria kadru. Tych liczb nie ma w budżecie szumu. Procedura nie rozpisuje
 # pola widzenia generatora, a bez pola nie ma kadru. Domyślny zakres idzie
-# od około 10° (ekwiwalent około 200 mm: w kadrze zostaje jedna albo dwie
-# figury) do 78° (ekwiwalent około 22 mm: figur jest kilka do kilkunastu).
-# Losowanie idzie po logarytmie ogniskowej, nie po samym kącie, bo inaczej
-# szeroki koniec przedziału zjada prawie cały zestaw.
+# od około 10° do 78°
+
 FIELD_MIN_DEG = 10.0
 FIELD_MAX_DEG = 78.0
 WIDTH_MIN_PX = 1600
@@ -57,13 +37,7 @@ FALSE_POINT_FRACTION = 0.10
 
 @dataclass
 class Sensor:
-    """Rozmiar obrazu i prawdziwa ogniskowa, jeszcze bez błędu z budżetu.
-
-    `field_radians` jest polem wzdłuż `width`. `fx` i `fy` są równe.
-    `cx` i `cy` są środkiem kadru. `equivalent_mm` jest tą samą informacją
-    co pole, przeliczoną na ekwiwalent 35 mm, żeby dało się ją przeczytać
-    obok liczby z EXIF.
-    """
+    """Rozmiar obrazu i prawdziwa ogniskowa"""
 
     width: int
     height: int
@@ -77,14 +51,7 @@ class Sensor:
 
 @dataclass
 class Pose:
-    """Gdzie patrzy kadr i jak jest obrócony wokół osi widzenia.
-
-    `rotation` przeprowadza wektor katalogowy do układu kamery. `target_id`
-    jest figurą, na którą ten kadr został wylosowany przy równaniu liczebności.
-    Na kadrze mogą być też inne figury. `anchor_hip` jest gwiazdą tej figury,
-    od której odsunęliśmy środek. Ma leżeć w kadrze, zanim zacznie się budżet
-    szumu. Po usunięciu 20% może jej w pliku punktów już nie być.
-    """
+    """Gdzie patrzy kadr i jak jest obrócony wokół osi widzenia."""
 
     boresight: np.ndarray
     ra_hours: float
@@ -97,14 +64,7 @@ class Pose:
 
 @dataclass
 class PointRecord:
-    """Jedna detekcja, która może trafić do pliku Modelu A.
-
-    `noise` równe 1 to punkt bez gwiazdy. Ma puste współrzędne katalogowe.
-    `figure_ids` jest puste i dla szumu, i dla gwiazdy pola. Gwiazda pola
-    ma `noise` równe 0 i pustą krotkę. Wierzchołek ma w krotce każdą figurę,
-    której łamana zawiera jego HIP. `magnitude` zostaje katalogowa także
-    wtedy, gdy strumień został obcięty przez nasycenie.
-    """
+    """Jedna detekcja, która może trafić do pliku Modelu A."""
 
     x: float
     y: float
@@ -120,14 +80,7 @@ class PointRecord:
 
 @dataclass
 class Frame:
-    """Wynik jednego losowania, gotowy do zapisania dwoma plikami.
-
-    `reported_fx` jest ogniskową wpisaną do pliku Modelu A. Różni się od
-    `sensor.fx` o skalę z budżetu. Piksele prawdziwych gwiazd były liczone
-    przy `sensor.fx`. Plik weryfikacji trzyma obie liczby. `segments` to
-    odcinki, których oba końce zostały w `points`, jako (indeks figury,
-    indeks punktu, indeks punktu).
-    """
+    """Wynik jednego losowania, gotowy do zapisania w dwóch plikach."""
 
     number: int
     seed: int
@@ -142,32 +95,13 @@ class Frame:
 
 
 def flux_from_magnitude(magnitude: float) -> float:
-    """Zamienia wielkość widomą na strumień zapisywany przy gwieździe.
-
-    Procedura liczy później wielkość instrumentalną jako -2,5 log10(flux).
-    W drugą stronę flux = 10 ** (-0,4 * wielkość). Jaśniejsza gwiazda,
-    czyli mniejsza liczba magnitudy, dostaje większy strumień. Dla gwiazdy
-    nienasyconej z tego strumienia wychodzi z powrotem jej wielkość katalogowa.
-
-    Jedynka przy magnitudzie zero jest wybranym zerem skali. Przeskalowanie
-    wszystkich strumieni kadru tą samą dodatnią stałą nie zmienia różnicy
-    m - m_10, więc wspólnego zera skali się nie losuje. Różnice między
-    gwiazdami rusza osobno `_apply_magnitude_noise`, odchyleniem
-    `MAGNITUDE_SIGMA`, zanim saturacja obetnie strumień.
-    """
+    """Zamienia wielkość widomą na strumień zapisywany przy gwieździe."""
 
     return 10.0 ** (-0.4 * float(magnitude))
 
 
 def share_count(count: int, fraction: float) -> int:
-    """Ile sztuk daje udział `fraction` z `count`, z połówką zaokrągloną w górę.
-
-    Przy 10 gwiazdach i udziale 0,2 wychodzi 2. Przy 1 gwieździe i udziale
-    0,2 wychodzi 0: nie usuwamy jedynej gwiazdy tylko dlatego, że ułamek
-    zaokrągliłby się w którąś stronę przy regule bankowej. Połówka (dokładnie
-    0,5) idzie w górę, a nie do najbliższej parzystej, żeby wynik nie zależał
-    od `round` Pythona.
-    """
+    """Ile sztuk daje udział `fraction` z `count`, z połówką zaokrągloną w górę."""
 
     if count < 0:
         raise ValueError("Liczba gwiazd nie może być ujemna.")
@@ -175,15 +109,7 @@ def share_count(count: int, fraction: float) -> int:
 
 
 def check_field_bounds(field_min_deg: float, field_max_deg: float) -> tuple:
-    """Sprawdza, że podana szerokość kadru jest przedziałem kątów w stopniach.
-
-    Dolna granica może być równa górnej: wtedy każdy kadr dostaje tę jedną
-    szerokość. Przedział 2°–120° jest polem obiektywu, od długiego tele
-    (około 1000 mm) do bardzo szerokiego kąta. Poniżej 2° zostaje już pole
-    teleskopu, powyżej 120° kadr obejmuje więcej niż jedną czwartą nieba
-    i przestaje być zdjęciem jednej sceny. Funkcja zwraca obie granice jako
-    liczby zmiennoprzecinkowe, już po tym sprawdzeniu.
-    """
+    """Sprawdza, że podana szerokość kadru jest przedziałem kątów w stopniach."""
 
     low = float(field_min_deg)
     high = float(field_max_deg)
@@ -195,24 +121,7 @@ def check_field_bounds(field_min_deg: float, field_max_deg: float) -> tuple:
 
 
 def sample_field_radians(rng, field_min_deg: float, field_max_deg: float) -> float:
-    """Losuje poziome pole widzenia tak, żeby wąski i szeroki kadr miały szansę.
-
-    Najpierw granice w stopniach zamieniane są na ekwiwalent ogniskowej
-    wzorem z `equivalent_mm_from_field`: f = 18 / tan(pole / 2). Węższe
-    pole ma dłuższą ogniskową, więc dolny kąt ląduje na górnym milimetrze.
-    Z tego przedziału milimetrów losowana jest jedna liczba jednostajnie
-    na logarytmie. Kąt kadru wraca wzorem 2 * atan(18 / f), tym samym co
-    w sekcji 1.4 procedury.
-
-    Logarytm jest tu dlatego, że przesłona obiektywu podwaja ogniskową,
-    a nie dokłada stałą liczbę stopni. Między 10° a 20° mieści się jedna
-    albo dwie figury, między 50° a 78° jest ich kilka do kilkunastu.
-    Jednostajny kąt na całym przedziale 10°–78° kładłby większość kadrów
-    po szerokiej stronie, bo ten kawałek przedziału jest dłuższy. Wtedy
-    zdjęć z jedną figurą prawie by nie było. Jednakowe granice dają
-    dokładnie ten jeden kąt. Wywołanie generatora i tak następuje, żeby
-    reszta ziarna nie przesunęła się względem kadru o zmiennej szerokości.
-    """
+    """Losuje poziome pole widzenia"""
 
     low, high = check_field_bounds(field_min_deg, field_max_deg)
     focal_long = equivalent_mm_from_field(math.radians(low))
@@ -226,25 +135,7 @@ def choose_sensor(
     field_min_deg: float = FIELD_MIN_DEG,
     field_max_deg: float = FIELD_MAX_DEG,
 ) -> Sensor:
-    """Losuje szerokość kątową kadru i liczbę pikseli.
-
-    Pole w poziomie bierze `sample_field_radians`: ogniskowa jednostajna
-    na logarytmie, między podanymi kątami. Domyślnie jest to 10°–78°.
-    Liczba pikseli szerokości, zanim ewentualnie zamienimy boki, jest
-    jednostajna między WIDTH_MIN_PX a WIDTH_MAX_PX. Proporcja jest jedną
-    z trzech: 4:3, 3:2 albo 16:9. Z prawdopodobieństwem PORTRAIT_PROBABILITY
-    boki są zamieniane, bo telefon bywa trzymany w pionie.
-
-    Po zamianie `field_radians` nadal jest polem wzdłuż ostatecznej szerokości,
-    tej z pliku. Ogniskowa w pikselach jest (szerokość / 2) / tan(pole / 2).
-    Wysokość nie wchodzi do fx. To jest wiązanie 36 mm z szerokością kadru
-    z REQ-CD-PRE-FUN-09. Detektor Modelu A przy pionowym kadrze bierze dłuższy
-    bok. Tutaj piksele i macierz powstają razem, więc muszą używać tej samej
-    szerokości. Inaczej promień odczytany z K nie wróciłby do gwiazdy.
-
-    Piksel jest kwadratowy, więc fy jest równe fx. Środek kadru to połowa
-    szerokości i połowa wysokości. Osobnego punktu głównego nie losujemy.
-    """
+    """Losuje szerokość kątową kadru i liczbę pikseli."""
 
     field = sample_field_radians(rng, field_min_deg, field_max_deg)
     width = int(rng.integers(WIDTH_MIN_PX, WIDTH_MAX_PX + 1))
@@ -269,28 +160,7 @@ def choose_sensor(
 
 
 def choose_pose(stars, vertex_hips, target_id: str, sensor: Sensor, rng) -> Pose:
-    """Ustawia środek kadru przy gwieździe wybranej figury i losuje obrót.
-
-    Najpierw brana jest jedna gwiazda figury, każda z jednakową szansą.
-    Środek kadru odsuwa się od niej o kąt jednostajny od zera do
-    ANCHOR_DISK_FRACTION promienia koła wpisanego w prostokąt. Kierunek
-    odsunięcia jest jednostajny na kole. Koło wpisane jest mniejsze z dwóch
-    półkątów: poziomego (połowa pola) i pionowego (atan połowy wysokości
-    przez fx). Gwiazda odsunięta nie dalej niż promień tego koła zostaje
-    w prostokącie przy każdym obrocie wokół osi, bo obrót nie zmienia
-    odległości od środka.
-
-    Dzięki temu kadr jest „o tej figurze”, a nie o losowym kawałku nieba.
-    Jednostajne losowanie środka po całej sferze dawałoby duże figury
-    o wiele częściej niż małe. Równanie liczebności jest zrobione wcześniej,
-    wyborem `target_id`. Tu tylko stawiamy kadr tak, żeby ta figura miała
-    w polu przynajmniej gwiazdę kotwiczącą.
-
-    Obrót wokół osi widzenia jest jednostajny na pełnym okręgu. Przy zerze
-    północ byłaby u góry. Telefon tak nie leży i solver i tak szuka pełnej
-    rotacji, więc zamrożenie północy u góry uczyłoby sieć przypadku, którego
-    na zdjęciu nie ma.
-    """
+    """Ustawia środek kadru przy gwieździe wybranej figury i losuje obrót."""
 
     available = [hip for hip in vertex_hips if hip in stars.hip_row]
     if not available:
@@ -320,16 +190,7 @@ def choose_pose(stars, vertex_hips, target_id: str, sensor: Sensor, rng) -> Pose
 
 
 def stars_in_frame(stars, pose: Pose, sensor: Sensor):
-    """Zwraca indeksy gwiazd katalogu, które wpadły w prostokąt, oraz piksele.
-
-    Rzut idzie prawdziwą ogniskową, jeszcze bez błędu ±5%. Błąd ogniskowej
-    jest dopisywany później, tylko do liczby w pliku, i nie przesuwa pikseli.
-    Inaczej plik byłby spójny z błędnym K i błąd nic by solverowi nie robił.
-
-    Jasność została obcięta przy wczytaniu katalogu. Tutaj nie ma drugiego
-    cięcia magnitudy: w kadrze są wszystkie wczytane gwiazdy, których piksel
-    leży w prostokącie i które są przed aparatem.
-    """
+    """Zwraca indeksy gwiazd katalogu, które wpadły w prostokąt, oraz piksele."""
 
     x, y, in_front = project_directions(
         stars.direction,
@@ -345,12 +206,7 @@ def stars_in_frame(stars, pose: Pose, sensor: Sensor):
 
 
 def _catalog_record(stars, figures, index: int, x: float, y: float) -> PointRecord:
-    """Składa rekord prawdziwej gwiazdy z wiersza katalogu i z piksela.
-
-    Strumień wychodzi z wielkości widomej. Bit nasycenia jest na razie zerem.
-    Przynależność do figur jest krotką identyfikatorów albo krotką pustą,
-    gdy HIP nie stoi na żadnej łamanej albo gwiazda w ogóle nie ma HIP.
-    """
+    """Składa rekord prawdziwej gwiazdy z wiersza katalogu i z piksela."""
 
     hip = int(stars.hip[index])
     magnitude = float(stars.magnitude[index])
@@ -370,21 +226,7 @@ def _catalog_record(stars, figures, index: int, x: float, y: float) -> PointReco
 
 
 def _false_points(count: int, flux_low: float, flux_high: float, width: int, height: int, rng):
-    """Dokłada punkty bez gwiazdy, równomiernie w prostokącie kadru.
-
-    Budżet mówi, ile ich jest, i nie mówi, jak jasne. Na zdjęciach dodatkowe
-    punkty Modelu A są słabymi szczytami, nie drugą kopią najjaśniejszej
-    gwiazdy. Strumień jest więc losowany jednostajnie w logarytmie od
-    najsłabszej prawdziwej gwiazdy tego kadru do mediany, nie do maksimum.
-    Przedział bierze się sprzed obcięcia nasyceniem, żeby sufit 2 mag nie
-    ściągnął też szumu. Gdy w kadrze jest jedna gwiazda, mediana jest nią
-    samą i szum dostaje jej strumień.
-
-    Położenie jest jednostajne w [0, szerokość) × [0, wysokość). Punkt nie
-    dostaje HIP ani magnitudy. Etykieta szumu jest jedynką, etykieta gwiazdy
-    pola zerem, wszystkie figury zerem. Bit nasycenia zostaje zerem: budżet
-    nasyca gwiazdy jaśniejsze niż 2 mag, a nie szum.
-    """
+    """Dokłada punkty bez gwiazdy, równomiernie w prostokącie kadru."""
 
     made = []
     if count <= 0:
@@ -414,18 +256,7 @@ def _false_points(count: int, flux_low: float, flux_high: float, width: int, hei
 
 
 def build_segments(points, figures):
-    """Układa odcinki łamanych, których oba końce zostały na liście punktów.
-
-    Indeks figury jest pozycją w `figures.ids`. Indeksy punktów są pozycjami
-    na już obciętej i posortowanej liście. Odcinek, w którym katalog podaje
-    ten sam HIP dwa razy pod rząd, jest pomijany. Nie powstaje też odcinek
-    między sąsiadami usuniętej gwiazdy: A-B-C przy brakującym B nie zamienia
-    się w A-C. Takiego odcinka w katalogu nie ma.
-
-    Jeden HIP ma jeden punkt. Gdyby po scaleniu zostało ich więcej, odcinek
-    używa pierwszego. Na tym generatorze drugi punkt tej samej gwiazdy nie
-    powstaje, bo katalog ma jeden wiersz na HIP.
-    """
+    """Układa odcinki łamanych, których oba końce zostały na liście punktów."""
 
     hip_index = {}
     for index, point in enumerate(points):
@@ -458,8 +289,6 @@ def make_frame(
 ) -> Frame:
     """Składa jeden kadr od losowania pola do listy punktów i etykiet.
 
-    Kolejność jest wiążąca dla ziarna i dla sensu budżetu:
-
     1. Losowany jest rozmiar kadru i poza. Szerokość kątowa jest ogniskową
        z logarytmu, między `field_min_deg` a `field_max_deg`. Środek stoi
        przy figurze `target_id`.
@@ -468,9 +297,6 @@ def make_frame(
        zapas koła wpisanego jest zły i kadr nie jest zapisywany.
     3. Dokładane jest 10% punktów szumu względem liczby prawdziwych gwiazd
        w prostokącie.
-
-    Plik punktów nie dostaje nazwy figury ani HIP. Dostaje je plik weryfikacji,
-    w tej samej kolejności punktów.
     """
 
     sensor = choose_sensor(rng, field_min_deg, field_max_deg)

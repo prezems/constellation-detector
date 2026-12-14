@@ -1,9 +1,4 @@
-"""Przyjęcie zdjęcia, przypuszczenie, odkrycie i odczyt wyniku.
-
-Moduł rozpoznawania nie jest wołany przy przyjęciu pliku. Tu powstaje
-zadanie w stanie `W_KOLEJCE`. Figury dopisuje wątek kolejki, gdy analiza
-się skończy. Przypuszczenie nie wchodzi do wywołania rozpoznawania.
-"""
+"""Przyjęcie zdjęcia, przypuszczenie, odkrycie i odczyt wyniku."""
 
 from __future__ import annotations
 
@@ -40,11 +35,7 @@ from app.security import new_id
 
 
 def task_for_owner(db: Session, account: Account, task_id: uuid.UUID) -> Task:
-    """Zwraca zadanie tego konta. Cudze daje `FORBIDDEN` bez treści zasobu.
-
-    Brak wiersza daje `NOT_FOUND`. Kolejność jest taka: najpierw szukamy
-    wiersza, a odmowa właściciela nie dokleja figur ani ścieżki.
-    """
+    """Zwraca zadanie tego konta. Cudze daje `FORBIDDEN` bez treści zasobu."""
 
     task = db.get(Task, task_id)
     if task is None:
@@ -59,13 +50,7 @@ def accept_photo(
     account: Account,
     data: bytes,
 ) -> Task:
-    """Sprawdza plik, zapisuje go bez lokalizacji i tworzy zadanie w kolejce.
-
-    Odmowa formatu, rozmiaru albo nieczytelnego pliku nie tworzy wiersza
-    i nie zostawia pliku. Identyfikator korelacji musi być UUID wersji 4
-    i nie staje się nazwą pliku. Odpowiedź może powstać, zanim ktokolwiek
-    wywoła rozpoznawanie: stan to `W_KOLEJCE`.
-    """
+    """Sprawdza plik, zapisuje go bez lokalizacji i tworzy zadanie w kolejce."""
 
     if len(data) > MAX_BYTES:
         raise reject(400, "FILE_TOO_LARGE")
@@ -98,11 +83,7 @@ def accept_photo(
 
 
 def state_sentence(task: Task) -> str:
-    """Wybiera zdanie o zadaniu według stanu i kodu.
-
-    Zakończenie z figurami, zakończenie bez rysunku i niedokończona analiza
-    dostają trzy różne zdania. Zdanie błędu bierze się ze słownika kodu.
-    """
+    """Wybiera zdanie o zadaniu według stanu i kodu."""
 
     if task.state == STATE_QUEUED:
         return sentence("PRZYJETE")
@@ -131,11 +112,7 @@ def task_state_json(task: Task) -> dict:
 
 
 def overlay_json(task: Task) -> dict:
-    """Składa geometrię do narysowania. Wołać tylko, gdy wolno ją pokazać.
-
-    Punkt ma `x`, `y`, `hip` i `wnioskowany`. Nie ma numeru wiersza detekcji.
-    Odcinek ma pozycje w liście punktów tej figury i znacznik linii przerywanej.
-    """
+    """Składa geometrię do narysowania. Punkt ma `x`, `y`, `hip` i `wnioskowany`."""
 
     figures = []
     for figure in task.figures:
@@ -159,13 +136,7 @@ def overlay_json(task: Task) -> dict:
 
 
 def read_overlay(db: Session, account: Account, task_id: uuid.UUID) -> dict:
-    """Oddaje nakładkę albo odmawia, zanim w odpowiedzi pojawią się odcinki.
-
-    Brak przypuszczenia daje `GUESS_REQUIRED` i ciało bez figur. Kolejka
-    i analiza w toku dają `NOT_READY`. Niedokończona analiza daje ten sam
-    kod co zadanie i nie daje geometrii. Dopiero zakończenie z zapisanym
-    przypuszczeniem zwraca figury, także wtedy, gdy lista jest pusta.
-    """
+    """Oddaje nakładkę albo odmawia, zanim w odpowiedzi pojawią się odcinki."""
 
     task = task_for_owner(db, account, task_id)
     if task.state in {STATE_QUEUED, STATE_RUNNING}:
@@ -177,12 +148,7 @@ def read_overlay(db: Session, account: Account, task_id: uuid.UUID) -> dict:
 
 
 def image_bytes(db: Session, account: Account, task_id: uuid.UUID) -> bytes:
-    """Zwraca kadr JPEG, na którego pikselach leżą współrzędne nakładki.
-
-    Zanim analiza podmieni plik na ten kadr, odpowiedź to `NOT_READY`.
-    Po niedokończonej analizie albo przy pustym kadrze pliku nie ma
-    i odpowiedź to `NOT_FOUND`. Cudze zadanie dostaje `FORBIDDEN`.
-    """
+    """Zwraca kadr JPEG, na którego pikselach leżą współrzędne nakładki."""
 
     task = task_for_owner(db, account, task_id)
     if task.state in {STATE_QUEUED, STATE_RUNNING}:
@@ -193,15 +159,7 @@ def image_bytes(db: Session, account: Account, task_id: uuid.UUID) -> bytes:
 
 
 def store_result(db: Session, task: Task, result) -> None:
-    """Wpisuje wynik rozpoznawania i podmienia plik na kadr bez metadanych.
-
-    `result` jest obiektem z modułu rozpoznawania: szerokość, wysokość,
-    bajty JPEG, flaga pustej nakładki, kod i figury. Pusta nakładka
-    i niepusta nakładka są stanem `ZAKONCZONE`. Plik na dysku staje się
-    kadrem JPEG, gdy te bajty nie są puste. Stara ścieżka PNG jest wtedy
-    kasowana, a w bazie zostaje ścieżka z końcówką `.jpg`.
-    Potem, jeśli przypuszczenie już jest, powstają odkrycia.
-    """
+    """Wpisuje wynik rozpoznawania i podmienia plik na kadr bez metadanych."""
 
     if result.kadr_jpeg:
         new_path = task.logical_path
@@ -245,11 +203,7 @@ def store_result(db: Session, task: Task, result) -> None:
 
 
 def mark_failed(task: Task, code: str) -> None:
-    """Ustawia stan `NIEPOWODZENIE` i kod. Nie dopisuje figur.
-
-    Plik przyjęty zostaje na dysku, ale `has_image` zostaje fałszem, więc
-    przeglądarka nie dostaje go jako kadru do rysowania. Odkrycie nie powstaje.
-    """
+    """Ustawia stan `NIEPOWODZENIE` i kod. Nie dopisuje figur."""
 
     task.state = STATE_FAILED
     task.code = code

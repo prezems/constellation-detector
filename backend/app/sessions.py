@@ -1,10 +1,4 @@
-"""Zakładanie konta, sesja w ciasteczku i usunięcie konta.
-
-Ciasteczko nazywa się `cd_sesja`. Wartością jest identyfikator wiersza sesji.
-Nie ma flagi `Secure`, bo telefon w sieci lokalnej otwiera zwykły adres HTTP.
-Są flagi `HttpOnly` i `SameSite=Lax`, więc skrypt strony nie czyta ciasteczka,
-a obce witryny nie wysyłają go przy swoim żądaniu.
-"""
+"""Zakładanie konta, sesja w ciasteczku i usunięcie konta."""
 
 from __future__ import annotations
 
@@ -23,12 +17,7 @@ from app.security import new_id
 
 
 def open_session(db: Session) -> UserSession:
-    """Tworzy sesję, gdy nazwa i hasło pasują do jednego konta.
-
-    Zła nazwa i złe hasło dają to samo zdanie. Odpowiedź nie mówi, którego
-    z tych dwóch brakuje. Sesja żyje 30 dni bez żądania i co najwyżej 90 dni
-    od utworzenia.
-    """
+    """Tworzy sesję, gdy nazwa i hasło pasują do jednego konta."""
 
     moment = now()
     account = Account(id=new_id())
@@ -44,13 +33,7 @@ def open_session(db: Session) -> UserSession:
 
 
 def set_cookie(response: Response, session_id: uuid.UUID) -> None:
-    """Wpisuje identyfikator sesji do ciasteczka odpowiedzi.
-
-    `httponly` zamyka je przed skryptem strony. `samesite=lax` wysyła je
-    przy wejściu na ten adres z linku, a nie przy obcym formularzu.
-    `secure` jest fałszem, bo adres w sieci lokalnej jest adresem HTTP.
-    Ścieżka ciasteczka to cały serwer, bo strona i API mają ten sam adres.
-    """
+    """Wpisuje identyfikator sesji do ciasteczka odpowiedzi."""
 
     response.set_cookie(
         key=COOKIE_NAME,
@@ -64,12 +47,7 @@ def set_cookie(response: Response, session_id: uuid.UUID) -> None:
 
 
 def account_from_request(db: Session, request: Request, response: Response) -> Account:
-    """Zwraca konto ciasteczka albo odmawia kodem `NO_SESSION`.
-
-    Brak ciasteczka, zły identyfikator, brak wiersza i sesja po terminie
-    dają to samo zdanie. Sesja po terminie jest kasowana. Przy ważnej sesji
-    przesuwa się termin bezczynności. Termin bezwzględny zostaje.
-    """
+    """Zwraca konto ciasteczka albo odmawia kodem `NO_SESSION`."""
 
     raw = request.cookies.get(COOKIE_NAME)
     user_session = None

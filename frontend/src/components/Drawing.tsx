@@ -4,14 +4,6 @@
  * Obraz i SVG mają ten sam prostokąt. Linia ma co najmniej 2 px CSS dzięki
  * `non-scaling-stroke`. Punkt zmierzony jest pełnym kołem. Punkt dorysowany
  * jest kwadratem bez wypełnienia. Numeru HIP na rysunku nie ma.
- *
- * Pole „Gwiazdy na zdjęciu” jest domyślnie włączone. Wyłączenie chowa
- * cały rysunek wszystkich figur: linie, linie przerywane, kwadraty i koła.
- * Włączenie przywraca figury według ich własnych pól. Wyłączenie gwiazd
- * tych pól nie kasuje. Własne pole figury, gdy gwiazdy są włączone, chowa
- * albo pokazuje tylko tę figurę w całości: linie, linię przerywaną, kwadraty
- * i koła zmierzone. Gwiazda zapisana w dwóch figurach znika tylko z tej,
- * której pole jest wyłączone.
  */
 
 import type { OverlayFigure } from "../types";

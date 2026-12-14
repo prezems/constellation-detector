@@ -1,16 +1,4 @@
-"""Odczyt grafu zapisanego przez triangulację.
-
-Plik grafu jest tekstem w zapisie obiektów, w kontrakcie o nazwie
-`model_b_graf 1`. Niesie cechę każdego węzła, skierowane krawędzie i cztery
-kąty na każdej krawędzi. Współrzędnych piksela tu nie ma: zostały zużyte
-przy budowie kierunków, zanim powstały kąty. Numeru katalogowego gwiazdy
-też nie ma. Ten odczyt niczego nie liczy od nowa i nie uruchamia sieci.
-
-Odmowa zapisana w pliku jest poprawnym wynikiem triangulacji. Ten moduł
-ją oddaje dalej. Uszkodzony tekst, obca nazwa kontraktu albo krawędź
-wskazująca poza listę węzłów kończy się błędem wartości, bo z takiego
-zapisu nie da się złożyć tych samych tablic, które widział trening.
-"""
+"""Odczyt grafu zapisanego przez triangulację."""
 
 import json
 import math
@@ -25,19 +13,7 @@ _REFUSALS = frozenset((TOO_FEW, NO_CAMERA, BAD_FLUX, DEGENERATE))
 
 @dataclass(frozen=True)
 class GraphRecord:
-    """Jeden graf albo odmowa triangulacji, już sprawdzona co do kształtu.
-
-    `refusal` jest pustym napisem, gdy krawędzie powstały. Inaczej jest jedną
-    z czterech nazw, które triangulacja wpisuje do pola odmowy: za mało
-    punktów, brak kamery, zły strumień albo siatka zdegenerowana.
-    `features` to pary (różnica wielkości instrumentalnej wobec dziesiątego
-    percentyla, bit saturacji), w kolejności węzłów. `rows` mówi, który
-    wiersz pliku detekcji jest tym węzłem. Po cięciu do 80 najjaśniejszych
-    nie jest to numer węzła. `edges` to pary (źródło wiadomości, cel
-    wiadomości) i wskazują węzeł, nie wiersz detekcji. `angles` jest z nimi
-    równoliczne i trzyma cztery kąty krawędzi, z wartownikiem minus jeden
-    tam, gdzie drugiej ściany nie ma.
-    """
+    """Jeden graf albo odmowa triangulacji"""
 
     refusal: str
     features: tuple[tuple[float, int], ...]
@@ -47,18 +23,7 @@ class GraphRecord:
 
 
 def read_graph(text: str) -> GraphRecord:
-    """Czyta tekst kontraktu `model_b_graf 1` i zwraca tablice do sieci.
-
-    Najpierw zdejmuje znacznik porządku bajtów, który dopisują niektóre
-    edytory, potem czyta zapis obiektów. Sprawdza nazwę kontraktu, zgodność
-    liczby węzłów z listą cech, zgodność liczby krawędzi z listą kątów oraz
-    to, że każdy koniec krawędzi wskazuje istniejący węzeł. Puste pole odmowy
-    przy pustej liście krawędzi jest błędem pliku: triangulacja w takiej
-    sytuacji wpisuje nazwę odmowy, a sieć bez krawędzi nie ma czego nieść.
-
-    Nieznane klucze są pomijane. Brak klucza, który ten kontrakt wymienia,
-    jest błędem. Funkcja nie buduje triangulacji drugi raz.
-    """
+    """Czyta tekst kontraktu `model_b_graf 1` i zwraca tablice do sieci."""
 
     if text.startswith("\ufeff"):
         text = text[1:]
@@ -98,11 +63,7 @@ def read_graph(text: str) -> GraphRecord:
 
 
 def _refusal(value) -> str:
-    """Zwraca pusty napis albo jedną z czterech nazw odmowy triangulacji.
-
-    Inny tekst byłby powodem, którego ten etap nie umie powtórzyć. Zamiast
-    zgadywać, czy sieć ma ruszyć, odczyt się zatrzymuje.
-    """
+    """Zwraca pusty napis albo jedną z czterech nazw odmowy triangulacji."""
 
     if not isinstance(value, str):
         raise ValueError("Pole odmowy ma być tekstem.")
@@ -112,13 +73,7 @@ def _refusal(value) -> str:
 
 
 def _rows(value, count: int) -> tuple[int, ...]:
-    """Sprawdza pierwotne numery wierszy detekcji, po jednym na węzeł.
-
-    Numer jest całkowity i nieujemny. Powtórzenie znaczyłoby, że dwie
-    pozycje sieci są tą samą gwiazdą. Brak pola jest błędem: bez niego
-    lista kandydatów wpisałaby numer węzła po cięciu, a solver szuka
-    wiersza w pełnym pliku punktów.
-    """
+    """Sprawdza pierwotne numery wierszy detekcji, po jednym na węzeł."""
 
     if not isinstance(value, list):
         raise ValueError("Pole wiersze ma być listą.")
@@ -135,12 +90,7 @@ def _rows(value, count: int) -> tuple[int, ...]:
 
 
 def _features(value) -> tuple[tuple[float, int], ...]:
-    """Sprawdza listę cech i zwraca pary różnicy wielkości oraz bitu.
-
-    Każda cecha ma dwie liczby. Pierwsza jest skończoną różnicą wielkości
-    instrumentalnej. Druga jest bitem saturacji, dokładnie zerem albo
-    jedynką. Połówka znaczyłaby, że kolumna nie jest bitem z detekcji.
-    """
+    """Sprawdza listę cech i zwraca pary różnicy wielkości oraz bitu."""
 
     if not isinstance(value, list):
         raise ValueError("Pole cechy ma być listą.")
@@ -158,12 +108,7 @@ def _features(value) -> tuple[tuple[float, int], ...]:
 
 
 def _edges(value, node_count: int) -> tuple[tuple[int, int], ...]:
-    """Sprawdza listę krawędzi i zwraca pary indeksów źródła oraz celu.
-
-    Oba końce muszą być całkowite i mieścić się w liczbie węzłów. Krawędź
-    poza listą rozjechałaby sumę wiadomości: sieć dodałaby wektor do
-    nieistniejącego wiersza albo czytałaby sąsiada, którego nie ma.
-    """
+    """Sprawdza listę krawędzi i zwraca pary indeksów źródła oraz celu."""
 
     if not isinstance(value, list):
         raise ValueError("Pole krawedzie ma być listą.")
@@ -178,12 +123,7 @@ def _edges(value, node_count: int) -> tuple[tuple[int, int], ...]:
 
 
 def _angles(value, edge_count: int) -> tuple[tuple[float, float, float, float], ...]:
-    """Sprawdza kąty i zwraca czwórki równoliczne z krawędziami.
-
-    Każdy wiersz ma cztery skończone liczby. Wartownik minus jeden jest
-    legalny: oznacza brak drugiej ściany przy krawędzi otoczki. Nieskończona
-    wartość nie jest kątem i nie może wejść do sieci.
-    """
+    """Sprawdza kąty i zwraca czwórki równoliczne z krawędziami."""
 
     if not isinstance(value, list):
         raise ValueError("Pole katy ma być listą.")
@@ -200,12 +140,7 @@ def _angles(value, edge_count: int) -> tuple[tuple[float, float, float, float], 
 
 
 def _finite(value, where: str) -> float:
-    """Zwraca skończoną liczbę zmiennoprzecinkową albo zgłasza błąd miejsca.
-
-    Wartość logiczna jest w tym zapisie osobnym typem i nie liczy się jako
-    zero ani jedynka. Tekst i brak wartości też nie są liczbą kąta ani
-    różnicy wielkości.
-    """
+    """Zwraca skończoną liczbę zmiennoprzecinkową albo zgłasza błąd miejsca."""
 
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{where} nie jest liczbą.")
@@ -216,12 +151,7 @@ def _finite(value, where: str) -> float:
 
 
 def _index(value, node_count: int, where: str) -> int:
-    """Zwraca indeks węzła albo zgłasza błąd, gdy wskazuje poza listę.
-
-    Liczba zmiennoprzecinkowa z częścią ułamkową nie jest indeksem wiersza.
-    Indeks ujemny owijałby się na koniec listy przy części odczytów, więc
-    tutaj jest odrzucany, a nie zamieniany na węzeł z drugiego końca.
-    """
+    """Zwraca indeks węzła albo zgłasza błąd."""
 
     if isinstance(value, bool) or not isinstance(value, int):
         raise ValueError(f"{where} nie jest liczbą całkowitą.")

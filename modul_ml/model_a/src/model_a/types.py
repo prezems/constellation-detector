@@ -1,8 +1,4 @@
-"""Dane przekazywane między wczytaniem zdjęcia a listą gwiazd.
-
-Wynik nie zawiera pikseli. Dalszy etap dostaje punkty, rozmiar kadru,
-nazwę profilu barwnego i macierz kamery, jeśli dało się ją policzyć.
-"""
+"""Dane przekazywane między wczytaniem zdjęcia a listą gwiazd."""
 
 from dataclasses import dataclass
 
@@ -29,13 +25,7 @@ class CameraMatrix:
 
 @dataclass(frozen=True)
 class StarPoint:
-    """Jedna gwiazda: środek, strumień ponad tłem i bit obcięcia w pliku.
-
-    `x` rośnie w prawo, `y` w dół, na kadrze już obróconym tak, jak każe EXIF.
-    `flux` jest strumieniem z detektora DAOStarFinder, nie jasnością katalogową.
-    `saturation` jest 1, gdy którykolwiek kanał w zaokrąglonym środku doszedł
-    do maksimum zapisu w pliku, na przykład 255 przy ośmiu bitach. Inaczej 0.
-    """
+    """Jedna gwiazda: środek, strumień ponad tłem i bit obcięcia w pliku."""
 
     x: float
     y: float
@@ -45,15 +35,7 @@ class StarPoint:
 
 @dataclass(frozen=True)
 class ModelAResult:
-    """Pełna odpowiedź detektora dla jednego kadru.
-
-    `points` jest puste, gdy `refusal` ma wartość `profil`: profil barwny
-    nie pozwala mierzyć strumienia. `camera` jest puste, gdy w pliku nie było
-    ekwiwalentu ogniskowej 35 mm. Detekcja gwiazd od tego nie zależy.
-    `threshold_k` i `local_k` to krotności odchylenia nieba użyte przy cięciu.
-    `threshold` jest progiem podanym detektorowi, już po przeliczeniu jądra.
-    `ceiling` to górny limit liczby punktów, nie liczba gwiazd na niebie.
-    """
+    """Pełna odpowiedź detektora dla jednego kadru."""
 
     points: list[StarPoint]
     width: int
@@ -64,13 +46,7 @@ class ModelAResult:
 
 @dataclass
 class InputImage:
-    """Kadr po obrocie EXIF. GPS, kompas i rozdzielczość druku tu nie wchodzą.
-
-    `encoded` to liczby tak, jak leżały w pliku, już w układzie po obrocie.
-    `linear` to te same piksele po krzywej sRGB, w zakresie zliczeń liniowych.
-    Jest puste, gdy profil nie pozwala tej krzywej użyć. `code_max` to
-    maksimum zapisu, 255 dla zwykłego JPEG-a.
-    """
+    """Kadr po obrocie EXIF."""
 
     encoded: np.ndarray
     camera: CameraMatrix | None

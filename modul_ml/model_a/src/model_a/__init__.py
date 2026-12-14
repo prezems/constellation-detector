@@ -1,10 +1,4 @@
-"""Model A jako biblioteka: z pliku zdjęcia robi listę punktów gwiazd.
-
-Publiczne wejście to `analyze`. Zwraca punkty `(x, y, flux)` po przygotowaniu
-kadru. Opis działania jest w `dokumentacja.md` obok tego pakietu.
-Miejsca oznaczone `SPOZA` biorą wzór ze specyfikacji, z procedury modelu
-albo ze wcześniejszego prototypu detektora. Reszta jest zapisana tutaj.
-"""
+"""Model A jako biblioteka"""
 
 from model_a.analyze import analyze, analyze_frame
 from model_a.preprocess.load import load_image, preview_jpeg

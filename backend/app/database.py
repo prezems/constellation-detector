@@ -1,8 +1,4 @@
-"""Połączenie z bazą i tworzenie tabel.
-
-Produkcyjny adres jest adresem PostgreSQL. Test podstawia SQLite i woła
-`reset_engine` po zmianie adresu, bo silnik jest pamiętany w procesie.
-"""
+"""Połączenie z bazą i tworzenie tabel."""
 
 from __future__ import annotations
 
@@ -20,11 +16,7 @@ _FACTORY: sessionmaker[Session] | None = None
 
 
 def _enable_sqlite_foreign_keys(connection, _record) -> None:
-    """Włącza klucze obce w SQLite. PostgreSQL ma je włączone bez tej komendy.
-
-    SQLite domyślnie nie egzekwuje `REFERENCES`. Bez tej komendy test
-    skasowałby konto i zostawił sesję. Połączenie produkcyjne nie wchodzi tutaj.
-    """
+    """Włącza klucze obce w SQLite."""
 
     cursor = connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
@@ -32,13 +24,7 @@ def _enable_sqlite_foreign_keys(connection, _record) -> None:
 
 
 def engine() -> Engine:
-    """Zwraca silnik SQLAlchemy, tworząc go przy pierwszym użyciu.
-
-    Dla SQLite wyłącza sprawdzenie wątku, bo serwer żądań i test
-    mogą korzystać z połączenia poza wątkiem, który je otworzył.
-    Dla PostgreSQL włącza `pool_pre_ping`, żeby połączenie zerwane
-    przez restart bazy nie zostało oddane kolejnemu żądaniu jako żywe.
-    """
+    """Zwraca silnik SQLAlchemy, tworząc go przy pierwszym użyciu."""
 
     global _ENGINE
     if _ENGINE is None:
@@ -53,11 +39,7 @@ def engine() -> Engine:
 
 
 def session_factory() -> sessionmaker[Session]:
-    """Zwraca fabrykę sesji związaną z bieżącym silnikiem.
-
-    `expire_on_commit` jest wyłączone, żeby obiekt konta dało się czytać
-    po zatwierdzeniu transakcji, już w warstwie odpowiedzi HTTP.
-    """
+    """Zwraca fabrykę sesji związaną z bieżącym silnikiem."""
 
     global _FACTORY
     if _FACTORY is None:
@@ -66,14 +48,7 @@ def session_factory() -> sessionmaker[Session]:
 
 
 def create_tables() -> None:
-    """Tworzy brakujące tabele i usuwa kolumnę potwierdzenia pierwszego zdjęcia.
-
-    Katalog plików powstaje przy tej samej okazji, bo pierwsze zdjęcie
-    nie powinno kończyć się brakiem katalogu na dysku. `create_all` nie
-    kasuje kolumn. Starsza baza ma `first_photo_confirmed`, a zapis konta
-    tej wersji tej kolumny nie podaje, więc zostawienie jej zablokowałoby
-    rejestrację.
-    """
+    """Tworzy brakujące tabele i usuwa kolumnę potwierdzenia pierwszego zdjęcia."""
 
     settings().files_dir.mkdir(parents=True, exist_ok=True)
     create_tables_engine = engine()
@@ -81,11 +56,7 @@ def create_tables() -> None:
 
 
 def db_session() -> Iterator[Session]:
-    """Oddaje sesję jednemu żądaniu i zamyka ją po odpowiedzi.
-
-    Zatwierdzenie albo wycofanie robi usługa, która zmienia wiersze.
-    Zamknięcie bez zatwierdzenia wycofuje transakcję, która jeszcze trwa.
-    """
+    """Oddaje sesję jednemu żądaniu i zamyka ją po odpowiedzi."""
 
     db = session_factory()()
     try:

@@ -1,10 +1,4 @@
-"""Trasy HTTP pod przedrostkiem `/cd/v1`.
-
-Każda trasa sprawdza sesję, woła jedną funkcję usługi i zwraca jej słownik
-albo kod bez treści. Zdanie błędu bierze się z `ServiceError`, nie z wyjątku
-Pythona. Hasło nie wchodzi do odpowiedzi. Nazwy ścieżek i pól JSON są po
-polsku, bo tak nazywa je kontrakt wymagań. Nazwy funkcji są po angielsku.
-"""
+"""Trasy HTTP pod przedrostkiem `/cd/v1`."""
 
 from __future__ import annotations
 
@@ -30,11 +24,7 @@ router = APIRouter()
 
 
 def require_account(request: Request, response: Response, db: Session = Depends(db_session)) -> Account:
-    """Wpuszcza dalej tylko żądanie z ważnym ciasteczkiem sesji.
-
-    Brak sesji kończy się kodem `NO_SESSION` i nie wykonuje operacji,
-    która miałaby zapisać zdjęcie albo odczytać cudzy wynik.
-    """
+    """Wpuszcza dalej tylko żądanie z ważnym ciasteczkiem sesji."""
 
     return account_from_request(db, request, response)
 

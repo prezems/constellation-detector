@@ -1,42 +1,10 @@
-"""Zapis i odczyt pliku punktów oraz pliku weryfikacji.
-
-Układ pliku punktów jest układem `to_text` z pakietu `model_a`
-(`serwisy/model_a/src/model_a/text.py`): te same etykiety po polsku, ta sama
-kolejność, UTF-8 i znak nowej linii na końcu. To jest kontrakt oddawany
-dalej, nie nazwy zmiennych. Generator nie importuje detektora, żeby nie
-wciągać OpenCV do rysowania tekstu. Test porównuje oba zapisy linia po linii.
-
-Plik weryfikacji jest osobny. Model A nie nazywa gwiazdy ani figury, więc
-dopisanie HIP do pierwszego pliku łamałoby REQ-CD-A-FUN-01. Etykiety stoją
-obok, w tej samej kolejności punktów.
-
-Klucze plików są bez polskich znaków, tak jak `szerokosc` w kontrakcie
-detektora. Wartości figur mają spacje (`CON western Ori`), więc lista figur
-przy punkcie jest oddzielona od liczb ciągiem ` | `, a kolejne figury
-średnikiem. Średnika w identyfikatorze nie ma.
-"""
+"""Zapis i odczyt pliku punktów oraz pliku weryfikacji."""
 
 from generator_syntetyczny.frame import POINT_CEILING
 
 
 def render_frame_text(frame) -> str:
-    """Składa kadr w tekst, który czyta się tak samo jak wyjście Modelu A.
-
-    W nagłówku jest rozmiar, profil sRGB, linearyzacja sRGB i orientacja 1.
-    Kadr syntetyczny nie ma pliku JPEG. Te trzy pola mówią, że lista jest
-    z tej ścieżki, którą detektor oddaje, gdy profil wolno zmierzyć i piksele
-    są już w układzie x w prawo, y w dół. Puste `odmowa` znaczy, że punktów
-    nie skreślono z powodu profilu.
-
-    `k_progu` i `k_lokalne` są nominalnymi stałymi detektora (5 i 25), a
-    `sigma` i `prog` są zerami. Finder na pikselach tu nie stał, więc nie ma
-    pomiaru tła. Zera nie udają pomiaru. Dalszy etap bierze z tego pliku
-    punkty, saturację i macierz, nie próg findera.
-
-    Macierz jest tą z błędem ogniskowej: fx i fy pomnożone przez skalę,
-    środek bez zmiany. Prawdziwa ogniskowa jest tylko w pliku weryfikacji.
-    Punkty są już posortowane. Każdy ma x, y, strumień i bit 0 albo 1.
-    """
+    """Składa kadr w tekst, który czyta się tak samo jak wyjście Modelu A."""
 
     camera = (
         f"{frame.reported_fx:.4f} {frame.reported_fy:.4f} "
@@ -68,24 +36,7 @@ def render_frame_text(frame) -> str:
 
 
 def render_verification_text(frame, figures, stem: str) -> str:
-    """Składa etykiety, prawdziwą kamerę i gwiazdy, które do pliku punktów nie weszły.
-
-    Sekcja `punkty` ma tyle wierszy, ile plik Modelu A, w tej samej kolejności.
-    Przy wierszu jest HIP, położenie katalogowe, wielkość widoma, bit szumu,
-    bit gwiazdy pola i lista figur. Wierzchołek ma jedynkę przy każdej figurze
-    ze swojej listy i zera przy szumie oraz przy gwieździe pola. Gwiazda pola
-    ma jedynkę tylko przy gwieździe pola. Szum ma jedynkę tylko przy szumie.
-    Wielkość przy gwieździe nasyconej zostaje katalogowa. Obcięty jest strumień,
-    nie ta liczba.
-
-    `odcinki` łączą indeksy tej listy. Rysuje się tylko odcinek katalogu,
-    którego oba końce zostały.
-
-    `macierz` jest obrotem z katalogu do kamery, wiersz po wierszu. `kamera_prawdziwa`
-    rzutowała gwiazdy. `kamera_zapisana` jest tą z pliku punktów.
-    `nazwy` idzie w tej samej kolejności co `figury` i niesie pełną nazwę
-    (`Antlia`), której podgląd używa zamiast skrótu z identyfikatora.
-    """
+    """Składa etykiety, prawdziwą kamerę i gwiazdy, które do pliku punktów nie weszły."""
 
     rotation = frame.pose.rotation.reshape(-1)
     matrix = " ".join(f"{value:.10f}" for value in rotation)
@@ -134,7 +85,7 @@ def _camera_text(fx, fy, cx, cy) -> str:
 
 
 def _token(value, pattern: str) -> str:
-    """Wypisuje liczbę albo kreskę, gdy wartości katalogowej nie ma (szum)."""
+    """Wypisuje liczbę albo kreskę, gdy wartości katalogowej nie ma."""
 
     if value is None:
         return "-"
@@ -142,7 +93,7 @@ def _token(value, pattern: str) -> str:
 
 
 def _figures_field(figure_ids) -> str:
-    """Skleja identyfikatory średnikiem. Pusta przynależność to kreska, nie pusty napis."""
+    """Skleja identyfikatory średnikiem."""
 
     if not figure_ids:
         return "-"

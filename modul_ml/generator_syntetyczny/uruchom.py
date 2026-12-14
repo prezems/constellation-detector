@@ -1,8 +1,4 @@
-"""Uruchamia generator bez ręcznego ustawiania PYTHONPATH.
-
-Z katalogu `serwisy/generator_syntetyczny`:
-
-    python uruchom.py --count 88 --seed 1 --output wyniki
+"""Uruchomienie generatora: python uruchom.py --count 88 --seed 1 --output wyniki
 """
 
 import sys

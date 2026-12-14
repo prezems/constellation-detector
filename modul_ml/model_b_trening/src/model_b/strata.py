@@ -1,9 +1,4 @@
-"""Entropia binarna głowy figur.
-
-Składnik głowy figur jest binarną entropią z logitów. Głowy figur wchodzą
-jako macierz [N, 88]. Średnia węzłowa dzieli sumę przez liczbę węzłów,
-a nie przez liczbę kadrów.
-"""
+"""Entropia binarna głowy figur."""
 
 import torch
 from torch import Tensor
@@ -18,17 +13,7 @@ def batch_loss(
     frames: tuple[FrameSample, ...] | list[FrameSample],
     device: torch.device,
 ) -> tuple[Tensor, int]:
-    """Zwraca stratę wsadu i liczbę węzłów.
-
-    Strata jest skalarem z gradientem. Drugi element jest liczbą węzłów,
-    żeby epoka mogła złożyć średnią węzłową po całym przejściu, a nie
-    średnią ze średnich wsadów. Wsad pusty albo złożony z samych odmów nie
-    powinien tu dojść. Funkcja i tak odmawia, gdy węzłów nie ma: dzielenie
-    przez zero zamieniłoby brak danych w NaN i krok optymalizatora.
-
-    Składnik głowy figur jest binarną entropią z logitów.
-    Głowy figur wchodzą jako macierz [N, 88].
-    """
+    """Zwraca stratę wsadu i liczbę węzłów."""
 
     if not frames:
         raise ValueError("Wsad nie ma kadrów.")

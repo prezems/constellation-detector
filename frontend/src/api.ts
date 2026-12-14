@@ -1,8 +1,5 @@
 /**
  * Rozmowa przeglądarki z API pod tym samym adresem.
- *
- * Ciasteczko sesji jest HttpOnly, więc ten moduł go nie czyta i nie wstawia.
- * Przeglądarka dokleja je sama, bo `credentials` ma wartość `include`.
  */
 
 import piexif from "piexifjs";
@@ -24,10 +21,6 @@ export class ApiError extends Error {
 
 /**
  * Wysyła żądanie pod `/cd/v1` i zwraca JSON albo pustą wartość przy 204.
- *
- * Błąd HTTP staje się `ApiError` ze zdaniem z pola `komunikat`. Brak JSON
- * w błędzie dostaje ogólne zdanie, bez treści stosu. Hasło, jeśli jest
- * w treści żądania, nie jest dopisywane do wyjątku.
  */
 async function send<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/cd/v1${path}`, { ...init, credentials: "include" });
@@ -59,12 +52,6 @@ export type PhotoSource = "camera" | "file";
 
 /**
  * Wysyła zdjęcie. Z JPEG schodzi blok GPS, zanim bajty wyjdą z przeglądarki.
- *
- * Plik nie jest rysowany ponownie na płótnie, bo to zgubiłoby ogniskową.
- * Na iPhonie aparat w przeglądarce tej ogniskowej nie oddaje. Wtedy, i tylko
- * wtedy, dopisywany jest ekwiwalent 25 mm. Nagłówek `X-Korelacja` jest UUID
- * wersji 4 i nie staje się nazwą pliku. `przyjetoOgniskowa` jest prawdą, gdy
- * ten ekwiwalent został dopisany.
  */
 export async function uploadPhoto(
   file: File,
@@ -82,9 +69,6 @@ export async function uploadPhoto(
 
 /**
  * Mówi, czy przeglądarka jest na iPhonie.
- *
- * Safari wpisuje `iPhone` w `userAgent` i nie podaje modelu. iPad w trybie
- * biurka wygląda jak Mac, więc tu go nie ma. Android też nie.
  */
 function isIphone(): boolean {
   return navigator.userAgent.includes("iPhone");
@@ -99,15 +83,9 @@ const FOCAL_35_MM = 41989;
  */
 const IPHONE_MAIN_LENS_MM = 25;
 
-/**
+
  * Usuwa z JPEG blok GPS i zwraca nowy plik o tej samej nazwie.
- *
- * `assumeIphoneMainLens` dopisuje 25 mm, gdy znacznika 41989 nie ma albo
- * jest zerem. Istniejąca ogniskowa zostaje. Plik, który nie jest JPEG,
- * wraca bez zmian: serwer i tak go odrzuci. Błąd biblioteki metadanych
- * też zwraca plik wejściowy, bez zgadywania ogniskowej, bo serwer wycina
- * lokalizację drugi raz. Piksele nie są kodowane ponownie.
- */
+
 export function stripGps(file: File, assumeIphoneMainLens = false): Promise<{ file: File; assumedFocal: boolean }> {
   const lower = file.name.toLowerCase();
   const isJpeg = file.type === "image/jpeg" || lower.endsWith(".jpg") || lower.endsWith(".jpeg");
@@ -127,12 +105,9 @@ export function stripGps(file: File, assumeIphoneMainLens = false): Promise<{ fi
   });
 }
 
-/**
+
  * Wpisuje 25 mm, gdy wolno założyć główny obiektyw iPhone’a i znacznika nie ma.
- *
- * Zwraca prawdę tylko wtedy, gdy znacznik został dopisany. Zero jest traktowane
- * jak brak. Liczba już zapisana w pliku nie jest ruszana.
- */
+
 function writeMainLens(exif: { Exif?: Record<number, unknown> }, assumeIphoneMainLens: boolean): boolean {
   if (!assumeIphoneMainLens) {
     return false;

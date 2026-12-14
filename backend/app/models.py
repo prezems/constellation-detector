@@ -1,9 +1,4 @@
-"""Tabele stanu ucznia: konto, sesja, zadanie, odkrycie i quiz.
-
-Każda klasa jest jedną tabelą. Kolumna po kolumnie jest opisana w
-`baza/model_danych.md`. Bajty zdjęcia nie są kolumną. Leżą na dysku
-pod ścieżką z `Task.logical_path`.
-"""
+"""Tabele stanu ucznia: konto, sesja, zadanie, odkrycie i quiz."""
 
 from __future__ import annotations
 
@@ -29,14 +24,7 @@ class Base(DeclarativeBase):
 
 
 class Account(Base):
-    """Jedno konto ucznia.
-
-    `name` jest napisem wpisanym przy rejestracji. `normalized_name`
-    jest tym samym napisem po `casefold` i służy do unikalności bez względu
-    na wielkość liter. `password_hash` jest skrótem bcrypt, nigdy hasłem.
-    `account_purpose_confirmed` jest prawdą tylko wtedy, gdy rejestracja
-    przysłała potwierdzenie zapoznania się z zasadami.
-    """
+    """Jedno konto ucznia."""
 
     __tablename__ = "account"
 
@@ -49,12 +37,7 @@ class Account(Base):
 
 
 class UserSession(Base):
-    """Jedno wejście na konto.
-
-    Identyfikator wiersza jest wartością ciasteczka `cd_sesja`. Nie jest
-    hasłem ani jego skrótem. `idle_expires_at` przesuwa się przy każdym
-    żądaniu. `absolute_expires_at` jest liczone od `created_at` i nie przesuwa się.
-    """
+    """Jedno wejście na konto."""
 
     __tablename__ = "user_session"
 
@@ -68,15 +51,7 @@ class UserSession(Base):
 
 
 class Task(Base):
-    """Jedno przyjęte zdjęcie i jego analiza.
-
-    `state` jest jednym z: W_KOLEJCE, W_TOKU, ZAKONCZONE, NIEPOWODZENIE.
-    Pusta nakładka jest stanem ZAKONCZONE, a powód leży w `code`.
-    `correlation_id` jest identyfikatorem od przeglądarki i nie jest nazwą pliku.
-    `logical_path` ma postać users/{id konta}/zdjecie/{nazwa pliku}.
-    `has_image` jest prawdą, gdy na dysku leży kadr JPEG do rysowania.
-    `attempt_count` liczy wejścia w W_TOKU. `started_at` jest czasem ostatniego wejścia.
-    """
+    """Jedno przyjęte zdjęcie i jego analiza."""
 
     __tablename__ = "task"
 
@@ -103,12 +78,7 @@ class Task(Base):
 
 
 class ResultFigure(Base):
-    """Jedna figura narysowana na zadaniu.
-
-    `identifier` ma postać `CON western Ori`. `name` jest podpisem
-    z katalogu, na przykład Orion. `position` jest kolejnością, w której
-    moduł rozpoznawania oddał figury, licząc od zera.
-    """
+    """Jedna figura narysowana na zadaniu."""
 
     __tablename__ = "result_figure"
     __table_args__ = (UniqueConstraint("task_id", "position"),)
@@ -130,14 +100,7 @@ class ResultFigure(Base):
 
 
 class ResultPoint(Base):
-    """Jeden wierzchołek figury w pikselach kadru do rysowania.
-
-    `x` rośnie w prawo, `y` w dół, początek jest w lewym górnym rogu.
-    `hip` jest numerem gwiazdy w katalogu Hipparcosa. `inferred` jest
-    prawdą, gdy piksel pochodzi z katalogu, a nie z detekcji na zdjęciu.
-    `detection_index` jest numerem wiersza detekcji albo pusty, gdy punkt
-    jest wnioskowany. Ten numer nie jest wysyłany do przeglądarki.
-    """
+    """Jeden wierzchołek figury w pikselach kadru do rysowania."""
 
     __tablename__ = "result_point"
     __table_args__ = (UniqueConstraint("figure_id", "position"),)

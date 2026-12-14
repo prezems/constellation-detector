@@ -1,19 +1,4 @@
-"""Odczyt pliku punktów Modelu A.
-
-Plik Modelu A jest tekstem UTF-8. Pierwsza linia to `model_a 1`, potem
-nagłówek `etykieta: wartość`, potem linia `punkty: x y flux saturacja`
-i po jednym wierszu na gwiazdę. Ten moduł wyjmuje z tego tylko to, czego
-potrzebuje graf: macierz kamery i listę punktów w zapisanej kolejności.
-
-Detektora tu nie ma. Import `model_a` wciągnąłby OpenCV i photutils, a do
-złożenia grafu wystarczy tekst. Etykiet figur ten plik nie niesie. Leżą
-w osobnym pliku weryfikacji i doklejają się później tym samym indeksem.
-
-Uszkodzony plik kończy się wyjątkiem `ValueError`. Pusta macierz wyjątkiem
-nie jest: Model A legalnie zostawia pole `kamera` puste, gdy w zdjęciu nie
-było ekwiwalentu ogniskowej. O tym, czy z poprawnego pliku da się zbudować
-graf, decyduje `build_graph`, nie ten odczyt.
-"""
+"""Odczyt pliku punktów Modelu A."""
 
 import math
 from dataclasses import dataclass
@@ -21,16 +6,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Point:
-    """Jedna detekcja, w tej kolejności, w jakiej stała w pliku.
-
-    `x` rośnie w prawo, `y` w dół, na kadrze już obróconym według EXIF.
-    Jednostką jest piksel. `flux` jest strumieniem z detektora, powyżej
-    lokalnego tła, a nie jasnością katalogową. `saturation` to 1, gdy
-    którykolwiek kanał w zaokrąglonym środku doszedł do maksimum kodu
-    pliku (przy ośmiu bitach jest to 255), inaczej 0. Obraz dalej już
-    nie jedzie, więc ten bit jest jedyną informacją, że strumień jest
-    obcięty przez zapis.
-    """
+    """Jedna detekcja, w tej kolejności, w jakiej stała w pliku."""
 
     x: float
     y: float
@@ -40,14 +16,7 @@ class Point:
 
 @dataclass(frozen=True)
 class FramePoints:
-    """Macierz kamery i punkty odczytane z jednego pliku.
-
-    `camera` to czwórka (fx, fy, cx, cy) w pikselach. `fx` i `fy` są
-    ogniskową, `cx` i `cy` środkiem kadru. None znaczy, że pole `kamera`
-    było puste. Szerokość, profil, FWHM, progi i odmowa Modelu A nie
-    wchodzą do tego obiektu: graf ich nie czyta. `points` zachowuje
-    kolejność wierszy, bo indeks węzła ma zostać indeksem tej listy.
-    """
+    """Macierz kamery i punkty odczytane z jednego pliku."""
 
     camera: tuple[float, float, float, float] | None
     points: tuple[Point, ...]
@@ -56,14 +25,7 @@ class FramePoints:
 
 
 def read_model_a(text: str) -> FramePoints:
-    """Czyta kontrakt `model_a 1` i oddaje macierz oraz punkty.
-
-    Najpierw sprawdza baner wersji, potem zbiera nagłówek aż do linii
-    rozpoczynającej punkty, potem czyta wiersze gwiazd. Na końcu porównuje
-    pole `liczba` z liczbą wierszy, żeby ucięty plik nie udawał pełnej
-    listy. Znacznik BOM na początku jest pomijany: dopisuje go część
-    edytorów na Windowsie, a z nim pierwsza linia nie jest już banerem.
-    """
+    """Czyta kontrakt `model_a 1` i oddaje macierz oraz punkty."""
 
     # BOM jest znakiem U+FEFF. splitlines go nie usuwa, więc ściągam go
     # zanim porównam baner.
@@ -117,13 +79,7 @@ def read_model_a(text: str) -> FramePoints:
 
 
 def _size(header: dict[str, str], key: str) -> int:
-    """Czyta szerokość albo wysokość. Brak pola zostawia zero.
-
-    Zero znaczy, że plik tego rozmiaru nie podał. Triangulacja z gotową
-    macierzą rozmiaru nie potrzebuje. Siatka pola bez macierzy już tak:
-    środek obrazu jest połową tych dwóch liczb. Ujemna albo ułamkowa
-    wartość jest błędem pliku, nie brakiem danych.
-    """
+    """Czyta szerokość albo wysokość."""
 
     raw = (header.get(key) or "").strip()
     if raw == "":
@@ -138,12 +94,7 @@ def _size(header: dict[str, str], key: str) -> int:
 
 
 def _header_key(line: str, header: dict[str, str]) -> str:
-    """Zwraca etykietę linii nagłówka, czyli tekst przed pierwszym dwukropkiem.
-
-    Dzielenie tylko na pierwszym dwukropku zostawia resztę linii wartości.
-    Pusta etykieta i powtórzona etykieta są błędem pliku: druga kopia
-    cicho nadpisałaby pierwszą, a graf nie wiedziałby, która obowiązuje.
-    """
+    """Zwraca etykietę linii nagłówka, czyli tekst przed pierwszym dwukropkiem."""
 
     if ":" not in line:
         raise ValueError("Linia nagłówka nie ma dwukropka.")
@@ -156,25 +107,13 @@ def _header_key(line: str, header: dict[str, str]) -> str:
 
 
 def _header_value(line: str) -> str:
-    """Zwraca wartość linii nagłówka, bez spacji przy dwukropku.
-
-    Puste pole, na przykład `odmowa:` albo `kamera:`, daje pusty napis.
-    Ten moduł i tak czyta potem tylko `liczba` i `kamera`.
-    """
+    """Zwraca wartość linii nagłówka, bez spacji przy dwukropku."""
 
     return line.split(":", 1)[1].strip()
 
 
 def _point(line: str) -> Point:
-    """Składa jeden wiersz gwiazdy: x, y, strumień i bit saturacji.
-
-    Białe znaki rozdzielają pola, więc działa i spacja, i tabulacja.
-    Bit musi być całkowity 0 albo 1. Połówka albo 2 znaczy, że kolumna
-    nie jest bitem z detektora. Współrzędne muszą być skończone, bo z
-    nieskończonego piksela nie ma promienia. Strumień na tym etapie
-    może być niedodatni: o odmowie `zly_strumien` decyduje budowa grafu,
-    gdy już wiadomo, że plik w ogóle da się przeczytać.
-    """
+    """Składa jeden wiersz gwiazdy."""
 
     parts = line.split()
     if len(parts) != 4:
@@ -194,14 +133,7 @@ def _point(line: str) -> Point:
 
 
 def _camera(value: str) -> tuple[float, float, float, float] | None:
-    """Czyta `fx fy cx cy` albo zwraca None, gdy pole jest puste.
-
-    Puste pole jest legalnym wynikiem Modelu A: w pliku zdjęcia nie było
-    ekwiwalentu ogniskowej i detektor i tak oddał punkty. Tekst, który
-    nie jest czterema skończonymi liczbami z dodatnimi `fx` i `fy`, jest
-    uszkodzoną macierzą. Z niedodatniej ogniskowej nie da się odwrócić K,
-    więc to nie jest „brak kamery”, tylko błąd zapisu.
-    """
+    """Czyta `fx fy cx cy` albo zwraca None, gdy pole jest puste."""
 
     if value == "":
         return None

@@ -1,17 +1,4 @@
-"""Wczytanie gwiazd i figur, z których powstaje kadr.
-
-Położenie bierzemy z kolumn `ra` i `dec` pliku HYG. `ra` jest w godzinach,
-`dec` w stopniach. Kolumny `x`, `y`, `z` są odległością w parsekach. Zdjęcie
-widzi kierunek, nie odległość, więc te kolumny nie są czytane. To jest
-ustalenie z procedury modelu, sekcja 0.
-
-Plik `figury_western.json` jest kulturą nieba Stellarium western. Autorzy
-i licencja są w `dane/figury_western.licencja.txt`. Ten moduł pliku nie
-przepisuje i nie zapisuje drugiej kopii.
-
-Wektor jednostkowy jest z sekcji 5.1 tej samej procedury, łącznie z mnożeniem
-godzin rektascensji przez 15. Nie jest wzięty z biblioteki astronomicznej.
-"""
+"""Wczytanie gwiazd i figur, z których powstaje kadr."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,14 +18,7 @@ NAKED_EYE_LIMIT = 6.5
 
 @dataclass
 class StarTable:
-    """Gwiazdy jaśniejsze niż przyjęty limit, już jako kierunki na sferze.
-
-    `direction` ma kształt (N, 3). Wiersz jest wektorem jednostkowym:
-    x ku punktowi Barana, y ku rektascensji 6h, z ku północnemu biegunowi.
-    `hip` równe -1 znaczy, że w HYG nie było numeru. Taka gwiazda może leżeć
-    na kadrze jako gwiazda pola, ale nie jest wierzchołkiem łamanej.
-    `hip_row` prowadzi od numeru HIP do wiersza tablicy. Słońca w tablicy nie ma.
-    """
+    """Gwiazdy jaśniejsze niż przyjęty limit, już jako kierunki na sferze."""
 
     magnitude_limit: float
     hip: np.ndarray
@@ -51,28 +31,7 @@ class StarTable:
 
 @dataclass
 class FigureCatalog:
-    """Figury z pliku western, w kolejności tego pliku.
-
-    Kolejność `ids` jest kolejnością 88 etykiet. Sieć ma po jednej głowie
-    na figurę, więc tej kolejności nie wolno przestawiać po cichu między
-    generowaniem a treningiem.
-
-    `lines` to łamane: lista figur, w każdej liście lista łamanych, w łamanej
-    numery HIP tak jak w pliku. Powtórzenie tego samego HIP dwa razy pod rząd
-    zostaje. Odcinek o zerowej długości nie jest rysowany, ale gwiazda
-    nadal należy do figury.
-
-    `members` mówi, do których figur należy dany HIP. Jeden numer może
-    wskazywać więcej niż jedną figurę. Wtedy etykieta ma jedynkę przy każdej
-    z nich, a nie jedną wybraną nazwę.
-
-    `vertex_hips` to te same numery bez powtórzeń, w kolejności pierwszego
-    wystąpienia w łamanych tej figury. Służą do wycelowania kadru.
-
-    `names` to pełne nazwy w tej samej kolejności co `ids`, pole `name`
-    katalogu western (`Andromeda`, `Antlia`). Identyfikator zostaje skrótem
-    dla sieci. Nazwa jest tym, co pokazuje podgląd.
-    """
+    """Figury z pliku western, w kolejności tego pliku."""
 
     ids: tuple
     lines: tuple
@@ -82,28 +41,13 @@ class FigureCatalog:
 
 
 def repo_root() -> Path:
-    """Katalog repozytorium, ten z podkatalogiem `dane`.
-
-    Liczony od położenia tego pliku, nie od bieżącego katalogu shella,
-    żeby uruchomienie z innego miejsca nadal znalazło HYG.
-    """
+    """Katalog repozytorium"""
 
     return Path(__file__).resolve().parents[4]
 
 
 def directions_from_radec(ra_hours, dec_degrees) -> np.ndarray:
-    """Zamienia rektascensję i deklinację na wektory jednostkowe.
-
-    Godzina rektascensji ma 15 stopni. Najpierw godziny są mnożone przez 15
-    i dopiero wtedy idą na radiany. Pominięcie tej piętnastki obraca katalog
-    i żaden kadr nie siada na łamanych. Deklinacja jest już w stopniach.
-
-    Dla jednej gwiazdy i dla całej kolumny wzór jest ten sam:
-    x = cos(dec) * cos(ra), y = cos(dec) * sin(ra), z = sin(dec).
-    Wynik jest jeszcze dzielony przez swoją długość, żeby drobny błąd
-    funkcji trygonometrycznej nie zostawiał wektora minimalnie dłuższego
-    niż 1. Ta normalizacja nie zmienia kierunku.
-    """
+    """Zamienia rektascensję i deklinację na wektory jednostkowe."""
 
     ra = np.radians(np.asarray(ra_hours, dtype=np.float64) * 15.0)
     dec = np.radians(np.asarray(dec_degrees, dtype=np.float64))
@@ -116,23 +60,7 @@ def directions_from_radec(ra_hours, dec_degrees) -> np.ndarray:
 
 
 def load_visible_stars(path: Path, magnitude_limit: float = NAKED_EYE_LIMIT) -> StarTable:
-    """Czyta HYG i zostawia gwiazdy widoczne z Ziemi bez teleskopu.
-
-    Zostaje wiersz, którego wielkość widoma z kolumny `mag` jest skończona
-    i nie słabsza niż `magnitude_limit`. Jaśniejsza gwiazda ma mniejszą
-    liczbę, więc warunek to `mag <= limit`, a nie odwrotnie. Wielkość
-    absolutna z kolumny `absmag` nie jest używana: kadr widzi jasność
-    z Ziemi, nie jasność „z bliska”.
-
-    Wiersz Słońca (`id` równe 0 albo nazwa Sol) jest pomijany. W pliku ma
-    rektascensję i deklinację równe zero oraz wielkość około -26. To jest
-    wypełniacz, nie miejsce Słońca na niebie, i wstawiałby fałszywą gwiazdę
-    w punkt Barana.
-
-    Gwiazda bez numeru HIP zostaje, z `hip` równym -1. Jest prawdziwą
-    gwiazdą pola. Nie da się jej przypiąć do łamanej, bo łamana jest listą
-    numerów HIP.
-    """
+    """Czyta HYG i zostawia gwiazdy widoczne z Ziemi"""
 
     hips = []
     ra_hours = []
@@ -195,19 +123,7 @@ def _undirected_edges(pairs):
 
 
 def load_figures(path: Path) -> FigureCatalog:
-    """Czyta katalog western i składa przynależność numeru HIP do figur.
-
-    `constellations` jest obiektem. Kolejność kluczy jest kolejnością 88
-    etykiet. Łamana figury jest listą `polylines`, a każda łamana listą HIP.
-    Odcinek o dwóch takich samych końcach, gdyby się trafił, zostaje w danych
-    i nie jest rysowany. Lista `edges` musi opisywać te same odcinki co
-    łamane. Gwiazda figury musi być końcem odcinka. Figury bez odcinka
-    funkcja nie przyjmuje.
-
-    Gdy liczba figur nie jest równa 88, funkcja odmawia pracy. Głowa sieci
-    ma wymiar 88 właśnie dlatego, że w tym pliku jest 88 figur. Cicha zmiana
-    szerokości etykiety psułaby trening.
-    """
+    """Czyta katalog western i składa przynależność numeru HIP do figur."""
 
     import json
 

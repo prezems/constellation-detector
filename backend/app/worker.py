@@ -1,14 +1,4 @@
-"""Kolejka jednego wątku w tym samym procesie co serwer HTTP.
-
-Wątek bierze zadanie ze stanu `W_KOLEJCE` i woła `rozpoznaj_zdjecie`.
-Nie dostaje przypuszczenia ani identyfikatora ucznia w argumencie tej funkcji.
-Na PostgreSQL wiersz jest pobierany przez `FOR UPDATE SKIP LOCKED`, więc
-drugi konsument nie weźmie tego samego zadania. Ta wersja uruchamia jednego
-konsumenta.
-
-Rozpoznawanie trwa poza transakcją. Po nim wiersz jest blokowany ponownie
-i albo dostaje figury, albo wraca do kolejki, albo kończy się niepowodzeniem.
-"""
+"""Kolejka jednego wątku w tym samym procesie co serwer HTTP."""
 
 from __future__ import annotations
 
@@ -32,17 +22,7 @@ _RULES = None
 
 
 def recognize_bytes(data: bytes):
-    """Oddaje cały plik zdjęcia do modułu rozpoznawania i zwraca jego wynik.
-
-    Import jest w środku funkcji, żeby test mógł ją podmienić, zanim
-    proces załaduje wagi sieci. Argumentem są bajty pliku, nie ścieżka
-    i nie przypuszczenie ucznia. Nazwy pól wyniku należą do `modul_ml`
-    i nie są zmieniane w tej aplikacji.
-
-    Gdy środowisko ma `CD_STAND_IN` równe `1`, `true` albo `tak`, zamiast
-    sieci wraca wynik opisany w `stand_in`. Ta ścieżka nie jest dla ucznia.
-    Służy sprawdzeniu trzech zakończeń bez wag.
-    """
+    """Oddaje cały plik zdjęcia do modułu rozpoznawania i zwraca jego wynik."""
 
     import sys
     from types import SimpleNamespace
@@ -102,15 +82,7 @@ def recognize_bytes(data: bytes):
 
 
 def recognize_with_limit(data: bytes, seconds: int = TIMEOUT_SECONDS):
-    """Czeka na rozpoznanie co najwyżej `seconds` sekund.
-
-    Zwraca trójkę: wynik albo pusta wartość, kod niepowodzenia albo pusta
-    wartość, oraz informację, czy próbę wolno powtórzyć. Limit czasu daje
-    kod `TIMEOUT` i nie jest powtarzany. Wyjątek z modułu daje kod `INTERNAL`
-    i wolno go powtórzyć, dopóki nie skończą się podjęcia. Wątek liczenia,
-    który nie zdąży, nie zapisuje już nic do bazy: zapis robi dopiero
-    funkcja, która dostała wynik przed upływem limitu.
-    """
+    """Czeka na rozpoznanie co najwyżej `seconds` sekund."""
 
     box: dict[str, object] = {}
 
@@ -132,12 +104,7 @@ def recognize_with_limit(data: bytes, seconds: int = TIMEOUT_SECONDS):
 
 
 def resume_interrupted(db: Session) -> None:
-    """Po starcie procesu oddaje niedokończone zadania do kolejki albo zamyka je.
-
-    Zadanie w `W_TOKU` nie ma wyniku. Gdy liczba podjęć jest mniejsza niż
-    trzy, wraca do `W_KOLEJCE`. Po trzecim podjęciu staje się `NIEPOWODZENIE`
-    z kodem `INTERNAL`. Zadania zakończone nie są ruszane.
-    """
+    """Po starcie procesu oddaje niedokończone zadania do kolejki albo zamyka je."""
 
     interrupted = list(db.scalars(select(Task).where(Task.state == STATE_RUNNING)))
     for task in interrupted:
@@ -149,13 +116,7 @@ def resume_interrupted(db: Session) -> None:
 
 
 def claim_task(db: Session) -> uuid.UUID | None:
-    """Przenosi najstarsze zadanie z kolejki do `W_TOKU` i zatwierdza to przejście.
-
-    Na PostgreSQL klauzula `SKIP LOCKED` pomija wiersz wzięty przez innego
-    konsumenta. Zwiększa liczbę podjęć o jeden. Zwraca identyfikator albo
-    pustą wartość, gdy kolejka jest pusta. Transakcja kończy się przed
-    liczeniem, żeby nie trzymać blokady przez czas sieci.
-    """
+    """Przenosi najstarsze zadanie z kolejki do `W_TOKU` i zatwierdza to przejście."""
 
     query = select(Task).where(Task.state == STATE_QUEUED).order_by(Task.created_at.asc()).limit(1)
     if db.get_bind().dialect.name == "postgresql":
@@ -172,13 +133,7 @@ def claim_task(db: Session) -> uuid.UUID | None:
 
 
 def process_task(task_id: uuid.UUID) -> None:
-    """Liczy jedno zadanie, które jest już w stanie `W_TOKU`, i zapisuje koniec.
-
-    Czyta bajty pliku, woła rozpoznawanie z limitem czasu, a potem w nowej
-    transakcji zapisuje figury albo niepowodzenie. Gdy wiersz zniknął albo
-    nie jest już w toku, nic nie zapisuje. Powtórka po wyjątku wraca do
-    `W_KOLEJCE` tylko wtedy, gdy zostało jeszcze podjęcie.
-    """
+    """Liczy jedno zadanie, które jest już w stanie `W_TOKU`, i zapisuje koniec."""
 
     db = session_factory()()
     try:
@@ -222,10 +177,7 @@ def process_task(task_id: uuid.UUID) -> None:
 
 
 def _requeue_after_write_error(task_id: uuid.UUID) -> None:
-    """Po nieudanym zapisie wraca do kolejki albo zamyka zadanie kodem `INTERNAL`.
-
-    Osobna transakcja jest potrzebna, bo poprzednia została wycofana.
-    """
+    """Po nieudanym zapisie wraca do kolejki albo zamyka zadanie kodem `INTERNAL`."""
 
     db = session_factory()()
     try:
@@ -242,11 +194,7 @@ def _requeue_after_write_error(task_id: uuid.UUID) -> None:
 
 
 def loop() -> None:
-    """Bierze po jednym zadaniu, aż proces poprosi o stop.
-
-    Pusta kolejka kończy się sekundą czekania, nie kręceniem zapytania
-    bez przerwy. Wyjątek jednego zadania nie kończy pętli.
-    """
+    """Bierze po jednym zadaniu, aż proces poprosi o stop."""
 
     while not _STOP.is_set():
         db = session_factory()()

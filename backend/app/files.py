@@ -1,15 +1,4 @@
-"""Bajty zdjęcia na dysku i wycięcie lokalizacji z pliku.
-
-Ścieżka w bazie ma trzy segmenty: `users`, identyfikator konta i cel
-`zdjecie`, a na końcu nazwę nadaną przez serwer. Ta ścieżka nie jest
-adresem, który składa przeglądarka. Katalog fizyczny dokleja serwer
-z ustawień.
-
-Z JPEG schodzi blok GPS oraz notatka producenta, w której bywa kierunek
-i przyspieszenie. Zostają orientacja i ogniskowa, bo bez nich moduł
-rozpoznawania nie złoży figury. PNG jest odmową `UNSUPPORTED_FORMAT`:
-ponowny zapis tego kontenera gubi metadane, których moduł potrzebuje.
-"""
+"""Bajty zdjęcia na dysku i wycięcie lokalizacji z pliku."""
 
 from __future__ import annotations
 
@@ -35,11 +24,7 @@ def reject(status: int, code: str) -> ServiceError:
 
 
 def detect_format(data: bytes) -> str:
-    """Rozpoznaje JPEG po pierwszych bajtach pliku.
-
-    Nie ufa nagłówkowi `Content-Type` z przeglądarki. Inny początek,
-    w tym PNG i HEIC, daje odmowę `UNSUPPORTED_FORMAT` i nie tworzy zadania.
-    """
+    """Rozpoznaje JPEG po pierwszych bajtach pliku. """
 
     if data.startswith(b"\xff\xd8\xff"):
         return "jpeg"
@@ -47,12 +32,7 @@ def detect_format(data: bytes) -> str:
 
 
 def image_size(data: bytes) -> tuple[int, int]:
-    """Czyta szerokość i wysokość z nagłówka obrazu, bez trzymania pikseli.
-
-    Plik, którego nie da się otworzyć, dostaje `UNREADABLE_IMAGE`.
-    Obraz o dłuższym boku powyżej limitu albo o zbyt wielu pikselach
-    dostaje `FILE_TOO_LARGE`. Funkcja nie zapisuje pliku.
-    """
+    """Czyta szerokość i wysokość z nagłówka obrazu."""
 
     try:
         with Image.open(io.BytesIO(data)) as image:
@@ -69,22 +49,13 @@ def image_size(data: bytes) -> tuple[int, int]:
 
 
 def logical_path(account_id: uuid.UUID, file_name: str) -> str:
-    """Składa ścieżkę logiczną z identyfikatora konta i nazwy nadanej przez serwer.
-
-    Nazwa pliku jest samym UUID z rozszerzeniem. Nie pochodzi od ucznia,
-    więc nie ma w niej `..` ani separatora katalogu. Cel segmentu to `zdjecie`.
-    """
+    """Składa ścieżkę logiczną z identyfikatora konta i nazwy nadanej przez serwer."""
 
     return f"users/{account_id}/{FILE_PURPOSE}/{file_name}"
 
 
 def physical_path(logical: str) -> Path:
-    """Dokleja katalog plików z ustawień do ścieżki logicznej.
-
-    Odrzuca ścieżkę, która po rozwiązaniu wychodzi poza ten katalog.
-    Taka ścieżka nie powstaje z `logical_path`, ale odczyt z bazy
-    nie może stać się odczytem dowolnego pliku dysku.
-    """
+    """Dokleja katalog plików z ustawień do ścieżki logicznej."""
 
     root = settings().files_dir.resolve()
     target = (root / logical).resolve()
@@ -95,7 +66,6 @@ def physical_path(logical: str) -> Path:
 
 def write_bytes(logical: str, data: bytes) -> None:
     """Tworzy katalogi i zapisuje całą treść pliku pod ścieżką logiczną.
-
     Zapis jest jednym `write_bytes`. Nie dopisuje do istniejącego pliku.
     """
 
@@ -114,10 +84,7 @@ def read_bytes(logical: str) -> bytes:
 
 
 def delete_bytes(logical: str) -> None:
-    """Usuwa plik, jeśli jest. Brak pliku nie jest błędem.
-
-    Puste katalogi konta zostają. Nie zawierają już zdjęcia.
-    """
+    """Usuwa plik, jeśli jest. Brak pliku nie jest błędem."""
 
     target = physical_path(logical)
     if target.is_file():

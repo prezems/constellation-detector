@@ -1,16 +1,4 @@
-"""Zestaw kadrów, w którym figury western wychodzą równo często.
-
-Jeden kadr celuje w jedną figurę. Gdyby środek nieba był jednostajny na
-sferze, Hydra i Orion wpadałyby w pole o wiele częściej niż Mikroskop albo
-Kompas. Sieć dostałaby wtedy dużo przykładów dużych figur i prawie wcale
-małych. Dlatego najpierw rozdzielane są cele, a dopiero potem losowany jest
-środek przy gwieździe tego celu.
-
-Pliki lecą do katalogu `kadry`. Obok powstaje `manifest.txt` z udziałami
-budżetu i z liczebnością celów. Ponowne uruchomienie do tego samego katalogu
-kasuje poprzednie pliki `*.txt` w `kadry` i pisze manifest od nowa. Innych
-plików w katalogu nadrzędnym nie rusza.
-"""
+"""Zestaw kadrów, w którym figury western wychodzą równo często."""
 
 from pathlib import Path
 
@@ -29,16 +17,7 @@ from generator_syntetyczny.frame import (
 
 
 def spread_targets(figure_ids, count: int, rng) -> list:
-    """Rozdaje cele tak, żeby liczebności różniły się co najwyżej o jeden.
-
-    Najpierw każda figura dostaje tyle samo pełnych powtórzeń. Reszta kadrów,
-    krótsza niż liczba figur, idzie do wylosowanych figur po jednej. Potem
-    kolejność całego zestawu jest tasowana. Bez tego tasowania pliki szłyby
-    seriami tej samej figury, w kolejności zależnej od pierwszego przetasowania
-    listy, i podgląd pierwszych kadrów nie pokazywałby rozrzutu po niebie.
-
-    Losowanie środka nie wyrównuje figur samo. Ta funkcja jest tym wyrównaniem.
-    """
+    """Rozkłada cele tak, żeby liczebności różniły się co najwyżej o jeden."""
 
     if count < 1:
         raise ValueError("Liczba kadrów musi być dodatnia.")
@@ -63,12 +42,7 @@ _KEEP_FRAMES = 1000
 
 
 def frame_stem(number: int, count: int) -> str:
-    """Nazwa kadru bez rozszerzenia: 0001, a przy większym zestawie z dłuższym zerem.
-
-    Cztery znaki wystarczają do 9999. Powyżej dopisujemy pozycję, żeby nazwy
-    sortowały się tak samo jak numery. Plik punktów i plik weryfikacji dostają
-    ten sam rdzeń.
-    """
+    """Nazwa kadru bez rozszerzenia: 0001, a przy większym zestawie z dłuższym zerem."""
 
     width = max(4, len(str(count)))
     return str(number).zfill(width)
@@ -84,27 +58,7 @@ def generate_set(
     field_min_deg: float = FIELD_MIN_DEG,
     field_max_deg: float = FIELD_MAX_DEG,
 ) -> list:
-    """Losuje `count` kadrów jednym ziarnem i zapisuje je na dysk.
-
-    Ziarno zasila jeden generator liczb, najpierw rozdziałem celów, potem
-    kadrami po kolei. Kadr o numerze 2 zależy od tego, ile liczb zjadł kadr 1.
-    Powtórzenie z tym samym ziarnem, tym samym HYG i tym samym kodem daje te
-    same pliki. Zmiana katalogu gwiazd przesuwa ciąg i pliki się rozjadą.
-    To nie jest wada ziarna. Ziarno nie obiecuje stabilności przy innym niebie.
-
-    `field_min_deg` i `field_max_deg` są poziomą szerokością kadru w stopniach.
-    Każdy kadr losuje swoją wartość z tego przedziału, po logarytmie ogniskowej.
-    Jednakowe granice dają stałą szerokość. Sprawdzenie granic jest przed
-    skasowaniem poprzednich plików, żeby zła liczba nie wyczyściła katalogu.
-
-    `progress`, jeśli podane, dostaje (numer, liczba, identyfikator celu)
-    po każdym kadrze. Wiersz poleceń wypisuje co 25, a od tysiąca kadrów
-    co tysiąc. Test może podać funkcję albo nic.
-
-    Przy liczbie kadrów większej niż 1000 zwracana lista jest pusta. Pliki
-    powstają tak samo. Obiekt kadru jest puszczany, żeby duży zestaw opisów
-    punktów nie został w pamięci do końca.
-    """
+    """Losuje `count` kadrów jednym ziarnem i zapisuje je na dysk."""
 
     if count < 1:
         raise ValueError("Liczba kadrów musi być dodatnia.")
@@ -144,11 +98,7 @@ def generate_set(
 
 
 def _write(path: Path, text: str) -> None:
-    """Zapisuje UTF-8 z końcami linii LF, także na Windowsie.
-
-    Kontrakt Modelu A kończy się znakiem nowej linii i nie używa CR.
-    Tłumaczenie na CRLF rozjechałoby porównanie z `to_text`.
-    """
+    """Zapisuje UTF-8"""
 
     with path.open("w", encoding="utf-8", newline="\n") as handle:
         handle.write(text)

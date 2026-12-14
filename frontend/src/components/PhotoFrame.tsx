@@ -1,11 +1,4 @@
-/**
  * Kadr na prawie całą szerokość ekranu.
- *
- * Wychodzi z wąskiej kolumny. `wave` kładzie jeden jasny pas, gdy analiza
- * jeszcze trwa. Pas zaczyna w całości na lewo od zdjęcia, jedzie w prawo,
- * aż zniknie za prawą krawędzią, i dopiero wtedy wjeżdża znowu z lewej.
- * Dzieci leżą na obrazie i służą liniom figur.
- */
 
 import type { ReactNode } from "react";
 

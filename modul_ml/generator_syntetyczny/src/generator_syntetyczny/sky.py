@@ -1,17 +1,4 @@
-"""Rzut kierunku gwiazdy na piksel kamery otworkowej.
-
-Wzory pola widzenia i macierzy K są z procedury modelu, sekcja 1.4,
-oraz z REQ-CD-PRE-FUN-09. Układ pikseli (x w prawo, y w dół, oś w głąb
-dodatnia przed aparatem) jest z sekcji 1.2. Wektor katalogowy jest
-z sekcji 5.1. Nic z tego nie jest skopiowane z zewnętrznego repozytorium,
-ze Stack Overflow ani z biblioteki WCS.
-
-Moduł nie dodaje dystorsji radialnej, nie rozkłada gwiazd liniowo po
-rektascensji i nie „prostuje” rozciągnięcia przy rogu kadru. To
-rozciągnięcie jest własnością kamery otworkowej: promień piksela wraca
-przez K^{-1}, a w drugą stronę piksel jest fx * X/Z + cx. Inny rzut
-dawałby kąty inne niż te, które solver odczyta z tej samej macierzy.
-"""
+"""Rzut kierunku gwiazdy na piksel kamery."""
 
 import math
 
@@ -23,10 +10,7 @@ FULL_FRAME_WIDTH_MM = 36.0
 
 def horizontal_field_radians(equivalent_mm: float) -> float:
     """Poziome pole widzenia dla ekwiwalentu małoobrazkowego, w radianach.
-
-    Wzór to 2 * atan(36 / (2 * f)). f jest ekwiwalentem w milimetrach,
-    36 mm jest szerokością klatki, nie ogniskową „35 mm” samą w sobie.
-    Wynik jest kątem wzdłuż szerokości obrazu. Nie jest przekątną kadru.
+        Wzór 2 * atan(36 / (2 * f)).
     """
 
     focal = float(equivalent_mm)
@@ -36,13 +20,7 @@ def horizontal_field_radians(equivalent_mm: float) -> float:
 
 
 def equivalent_mm_from_field(field_radians: float) -> float:
-    """Ekwiwalent w milimetrach, który daje podane poziome pole.
-
-    Odwrócenie wzoru z `horizontal_field_radians`: tan(pole / 2) = 18 / f,
-    więc f = 18 / tan(pole / 2). Służy do zapisania w pliku weryfikacji,
-    jaką ogniskową miałoby EXIF przy tym kącie. Nie jest osobnym źródłem
-    geometrii. Geometrią jest kąt i liczba pikseli.
-    """
+    """Ekwiwalent w milimetrach, który daje podane poziome pole."""
 
     half = float(field_radians) / 2.0
     if half <= 0.0 or half >= math.pi / 2.0:
@@ -51,12 +29,7 @@ def equivalent_mm_from_field(field_radians: float) -> float:
 
 
 def focal_length_px(width: int, field_radians: float) -> float:
-    """Ogniskowa w pikselach: (szerokość / 2) / tan(pole / 2).
-
-    `width` jest szerokością obrazu po orientacji, tą samą, która w pliku
-    Modelu A nazywa się szerokosc. Wysokość do tego wzoru nie wchodzi.
-    Przy kwadratowym pikselu ta sama liczba jest później użyta jako fy.
-    """
+    """Ogniskowa w pikselach: (szerokość / 2) / tan(pole / 2)."""
 
     if width < 2:
         raise ValueError("Szerokość kadru musi mieć co najmniej 2 piksele.")
@@ -67,15 +40,7 @@ def focal_length_px(width: int, field_radians: float) -> float:
 
 
 def radec_from_direction(direction) -> tuple:
-    """Odtwarza godziny rektascensji i stopnie deklinacji z wektora.
-
-    Rektascensja jest kątem atan2(y, x) w płaszczyźnie równika, przeliczonym
-    na godziny (pełny obrót to 24, nie 360). Deklinacja jest arcsinem
-    składowej z. Wektor nie musi być idealnie jednostkowy: składowa z jest
-    obcinana do przedziału -1..1, żeby arcsin nie dostał liczby z błędu
-    zaokrąglenia. Funkcja służy do zapisania środka kadru w pliku, nie do
-    rysowania gwiazd. Gwiazdy idą z katalogu w drugą stronę.
-    """
+    """Odtwarza godziny rektascensji i stopnie deklinacji z wektora."""
 
     x = float(direction[0])
     y = float(direction[1])
@@ -91,19 +56,7 @@ def radec_from_direction(direction) -> tuple:
 
 
 def shift_direction(direction, step_radians: float, bearing_radians: float) -> np.ndarray:
-    """Przesuwa kierunek po sferze o podany kąt w podaną stronę.
-
-    `step_radians` jest odległością kątową od wyjściowego kierunku.
-    `bearing_radians` wybiera stronę w płaszczyźnie stycznej: zero idzie
-    ku „wschodowi” zbudowanemu w tej funkcji, wzrost kąta kręci w stronę
-    lokalnej północy. Do celowania kadru strona nie ma znaczenia fizycznego,
-    ma być tylko równomierna na kole.
-
-    Przy biegunie zwykła północ świata jest równoległa do kierunku, więc
-    do zbudowania płaszczyzny brany jest inny wektor pomocniczy (punkt
-    Barana albo oś y). Sam przesunięty punkt i tak jest poprawnym kierunkiem
-    na sferze. Wynik jest normalizowany.
-    """
+    """Przesuwa kierunek po sferze o podany kąt w podaną stronę."""
 
     start = np.asarray(direction, dtype=np.float64)
     start = start / np.linalg.norm(start)
@@ -119,34 +72,7 @@ def shift_direction(direction, step_radians: float, bearing_radians: float) -> n
 
 
 def camera_rotation(boresight, roll_radians: float) -> np.ndarray:
-    """Macierz 3×3 z układu katalogu do układu kamery.
-
-    Wiersze macierzy to osie kamery zapisane współrzędnymi katalogu.
-    Trzeci wiersz jest środkiem kadru (oś w głąb, dodatnia przed aparatem).
-    Drugi wiersz jest kierunkiem rosnącego y, czyli w dół obrazu.
-    Pierwszy wiersz jest kierunkiem rosnącego x, czyli w prawo.
-    Osie są prawoskrętne, więc wyznacznik macierzy wynosi 1. Odbicie
-    lustrzane miałoby wyznacznik -1 i zmieniłoby chiralność figur. Solver
-    takiego odbicia nie przyjmuje.
-
-    Przy obrocie równym zero „góra” obrazu patrzy ku północnemu biegunowi
-    nieba. Składowa bieguna prostopadła do osi widzenia jest tą górą.
-    Dół obrazu jest do niej przeciwny. Prawo jest iloczynem wektorowym
-    dołu i osi widzenia. Przy takim ustawieniu wschód wypada po lewej
-    stronie kadru, tak jak na mapie nieba oglądanej od środka sfery.
-
-    Obrót wokół osi widzenia miesza prawo i dół: dodatni kąt przesuwa
-    oś „w prawo” ku osi „w dół”. Telefon nie trzyma północy u góry,
-    więc ten kąt jest losowany osobno. Nie jest dystorsją. Jest częścią
-    tej samej rotacji, której szuka solver.
-
-    Gdy patrzymy prawie w biegun, składowa północy w płaszczyźnie kadru
-    ma długość bliską zera i nie da się nią wyznaczyć góry. Wtedy zamiast
-    bieguna brany jest punkt Barana (wektor 1, 0, 0), też rzucony na
-    płaszczyznę. Zero obrotu jest wtedy określone, a dzielenie przez zero
-    nie występuje. Drugi zapas, oś y, jest na wypadek, gdyby i punkt Barana
-    leżał na osi widzenia. Przy biegunie nie leży.
-    """
+    """Macierz 3×3 z układu katalogu do układu kamery."""
 
     forward = np.asarray(boresight, dtype=np.float64)
     forward = forward / np.linalg.norm(forward)
@@ -163,13 +89,7 @@ def camera_rotation(boresight, roll_radians: float) -> np.ndarray:
 
 
 def _plane_reference(forward: np.ndarray) -> np.ndarray:
-    """Kierunek „w górę” przed obrotem, leżący w płaszczyźnie kadru.
-
-    Najpierw północ świata. Gdy jej część prostopadła do osi widzenia
-    jest krótsza niż 1e-8, oś jest praktycznie biegunem i ta część nie
-    nadaje się na wektor. Wtedy używany jest punkt Barana, a gdyby i on
-    zniknął, oś y katalogu. Zwracany wektor nie jest jeszcze znormalizowany.
-    """
+    """Kierunek „w górę” przed obrotem, leżący w płaszczyźnie kadru."""
 
     north = np.array([0.0, 0.0, 1.0])
     parallel = north - float(np.dot(north, forward)) * forward
@@ -184,30 +104,7 @@ def _plane_reference(forward: np.ndarray) -> np.ndarray:
 
 
 def project_directions(directions, rotation, fx, fy, cx, cy):
-    """Rzuca wiele kierunków katalogowych na piksele.
-
-    `directions` ma kształt (N, 3). Mnożenie przez macierz obrotu daje
-    współrzędne w kamerze: X w prawo, Y w dół, Z w głąb. Gwiazda, której
-    Z jest mniejsze albo równe zero, jest za plecami aparatu albo dokładnie
-    w płaszczyźnie bocznej. Nie dostaje sensownego piksela. W masce
-    `in_front` ma fałsz, a odpowiadające x i y wolno zignorować.
-
-    Dla gwiazdy z przodu:
-    x = fx * (X / Z) + cx
-    y = fy * (Y / Z) + cy
-
-    Dzielenie przez Z jest rzutem środkowym na płaszczyznę Z = 1. Im dalej
-    od środka kadru, tym ten sam kąt na niebie zajmuje więcej pikseli.
-    Przy kącie θ od osi promień na płaszczyźnie rośnie jak tan(θ), nie jak θ.
-    Zostawiamy to. Procedura w sekcji 3.2 właśnie dlatego każe liczyć kąty
-    grafu na promieniach, a nie na surowych pikselach. „Wyprostowanie”
-    do równomiernej skali kątowej byłoby inną kamerą niż K zapisane w pliku.
-
-    Próg Z > 1e-8 odcina kierunki bliższe niż około 0,0006 stopnia od
-    płaszczyzny bocznej. Takie gwiazdy i tak leżą daleko poza kadrem
-    obiektywu trzymanego w ręce. Próg jest tylko po to, żeby nie dzielić
-    przez zero.
-    """
+    """Rzuca wiele kierunków katalogowych na piksele."""
 
     camera = np.asarray(directions, dtype=np.float64) @ np.asarray(rotation, dtype=np.float64).T
     depth = camera[:, 2]
@@ -219,14 +116,7 @@ def project_directions(directions, rotation, fx, fy, cx, cy):
 
 
 def inside_frame(x, y, width: int, height: int, in_front) -> np.ndarray:
-    """Mówi, które rzuty leżą w prostokącie kadru.
-
-    Przedział jest domknięty z lewej i otwarty z prawej: 0 należy do obrazu,
-    szerokość i wysokość już nie. Tak numeruje się kolumnę i wiersz.
-    Gwiazda za kamerą odpada nawet wtedy, gdy wzór na piksel dałby liczbę
-    w tym przedziale. Bez maski `in_front` dzielnie przez ujemne Z
-    potrafi odbić gwiazdę zza pleców na środek kadru.
-    """
+    """Które rzuty leżą w prostokącie kadru."""
 
     return (
         np.asarray(in_front, dtype=bool)

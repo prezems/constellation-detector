@@ -14,25 +14,7 @@ from pathlib import Path
 
 @dataclass(frozen=True)
 class Settings:
-    """Wartości, bez których proces nie wie, gdzie pisać i skąd czytać.
-
-    `database_url` jest adresem SQLAlchemy. W kompozycji wskazuje PostgreSQL
-    w sieci kontenerów. W teście wskazuje plik SQLite.
-
-    `files_dir` jest katalogiem na dysku, pod którym leżą bajty zdjęć.
-    W bazie nie ma tych bajtów, jest tylko ścieżka logiczna.
-
-    `worker_enabled` mówi, czy przy starcie rusza wątek kolejki.
-    Testy ustawiają fałsz i wołają przetwarzanie same, żeby wynik nie
-    zależał od wyścigu z wątkiem.
-
-    `host_port` jest portem opublikowanym na komputerze operatora.
-    Proces w kontenerze nie widzi adresu karty sieciowej hosta, więc sam
-    port służy tylko do zdania w dzienniku. Adresy do wpisania w telefonie
-    wypisuje skrypt uruchomienia.
-
-    `root` jest katalogiem, w którym leżą `modul_ml` i `dane`.
-    """
+    """Wartości, bez których proces nie wie, gdzie pisać i skąd czytać."""
 
     database_url: str
     files_dir: Path
@@ -45,12 +27,7 @@ _SETTINGS: Settings | None = None
 
 
 def repository_root() -> Path:
-    """Zwraca katalog nadrzędny wobec `backend` i `modul_ml`.
-
-    Ten plik leży w `backend/app`. Dwa katalogi w górę są korzeniem,
-    o ile obok `backend` leży `modul_ml`. Gdy układ jest inny, szuka
-    w górę pierwszego katalogu, który zawiera `modul_ml`.
-    """
+    """Zwraca katalog nadrzędny wobec `backend` i `modul_ml`."""
 
     here = Path(__file__).resolve()
     candidate = here.parents[2]
@@ -63,12 +40,7 @@ def repository_root() -> Path:
 
 
 def load_settings() -> Settings:
-    """Czyta środowisko i składa ustawienia. Nie otwiera bazy ani plików danych.
-
-    Brak `DATABASE_URL` daje SQLite w katalogu plików, żeby dało się
-    uruchomić proces bez kompozycji. Kompozycja zawsze ustawia adres
-    PostgreSQL. `CD_WORKER=0` wyłącza wątek kolejki.
-    """
+    """Czyta środowisko i składa ustawienia."""
 
     root = repository_root()
     files_dir = Path(os.environ.get("PLIKI_KATALOG", str(root / "backend" / "pliki")))
@@ -87,11 +59,7 @@ def load_settings() -> Settings:
 
 
 def settings() -> Settings:
-    """Zwraca ustawienia wczytane przy pierwszym użyciu w tym procesie.
-
-    Kolejne wywołania dostają ten sam obiekt. Test, który zmienia
-    środowisko, woła najpierw `reset_settings`.
-    """
+    """Zwraca ustawienia wczytane przy pierwszym użyciu w tym procesie."""
 
     global _SETTINGS
     if _SETTINGS is None:

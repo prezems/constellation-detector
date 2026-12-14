@@ -1,8 +1,4 @@
-"""Odczyt konfiguracji treningu.
-
-Plik `konfiguracja_treningu.json` mówi, ile epok, jakim krokiem i na którym
-urządzeniu liczyć, oraz wskazuje katalog kadrów, katalog kresek i katalog wag.
-"""
+"""Odczyt konfiguracji treningu."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,13 +12,7 @@ FORMAT = "model_b_trening 1"
 
 @dataclass(frozen=True)
 class TrainingConfig:
-    """Parametry przebiegu, już sprawdzone co do kształtu pliku.
-
-    Ścieżki są bezwzględne. `epochs`, `batch_size` i `learning_rate` nie są
-    liczbami z procedury. Procedura ich nie podaje. Stoją w pliku, żeby
-    przebieg miał koniec, wsad i krok, i żeby dało się je przeczytać obok
-    wag. Zmiana którejkolwiek z nich nie zmienia liczby warstw ani wzoru wagi.
-    """
+    """Parametry przebiegu."""
 
     frames_dir: Path
     catalog: Path
@@ -35,24 +25,13 @@ class TrainingConfig:
 
 
 def default_config_path() -> Path:
-    """Plik obok `uruchom.py`. Bez flagi pętla czyta właśnie jego.
-
-    Położenie jest liczone od tego modułu, dwa katalogi w górę od pakietu:
-    `src`, potem katalog serwisu. Dzięki temu przeniesienie serwisu obok
-    pozostałych nie zostawia ścieżki do starego katalogu `moduły`.
-    """
+    """Plik obok `uruchom.py`. Bez flagi pętla czyta właśnie jego."""
 
     return Path(__file__).resolve().parents[2] / "konfiguracja_treningu.json"
 
 
 def load_training_config(path: Path | str) -> TrainingConfig:
-    """Czyta JSON treningu. Nie otwiera jeszcze kadrów.
-
-    Ścieżki względne liczą się od korzenia repozytorium, nie od katalogu,
-    z którego odpalono polecenie. Inaczej ten sam plik wskazywałby inny
-    zbiór w zależności od miejsca startu. Format pliku musi być
-    `model_b_trening 1`. Inny format byłby innym kontraktem pól.
-    """
+    """Czyta JSON treningu. Nie otwiera jeszcze kadrów."""
 
     source = Path(path)
     raw = source.read_text(encoding="utf-8")

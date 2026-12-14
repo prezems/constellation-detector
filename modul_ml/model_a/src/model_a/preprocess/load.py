@@ -1,9 +1,4 @@
-"""Wczytanie pliku do kadru, na którym wolno mierzyć gwiazdy.
-
-Kolejność jest wiążąca: najpierw dozwolone metadane, potem obrót pikseli
-według EXIF, potem macierz kamery na obróconym kadrze, na końcu linearyzacja.
-GPS, kompas, azymut i rozdzielczość druku nie są czytane.
-"""
+"""Wczytanie pliku do kadru, na którym wolno mierzyć gwiazdy."""
 
 import io
 from pathlib import Path
@@ -25,8 +20,7 @@ _FOCAL_35_MM = 41989  # SPOZA: numer tagu EXIF FocalLengthIn35mmFilm (0xA405), w
 
 def _open_image(source) -> Image.Image:
     """Otwiera ścieżkę, bajty albo obiekt z metodą `read` jako obraz Pillow.
-
-    Rzuca `SourceError`, gdy plik nie jest rozpoznanym obrazem.
+        Zwraca `SourceError`, gdy plik nie jest rozpoznanym obrazem.
     """
     try:
         if isinstance(source, (bytes, bytearray)):
@@ -43,13 +37,7 @@ def _open_image(source) -> Image.Image:
 
 
 def _recorded_orientation(handle: Image.Image, exif) -> int:
-    """Zwraca tag orientacji z pliku, zanim wtyczka HEIF nadpisze go jedynką.
-
-    Pillow-heif przy otwarciu wpisuje w EXIF orientację 1, a poprzednią
-    wartość chowa w `original_orientation`. Odczyt samego tagu widziałby
-    wtedy kadr już wyprostowany i nie obróciłby pliku, który ma obrót
-    wyłącznie w EXIF. Wartość spoza 1–8 jest traktowana jak brak obrotu.
-    """
+    """Zwraca tag orientacji z pliku, zanim wtyczka HEIF nadpisze go jedynką."""
 
     stored = handle.info.get("original_orientation")
     if isinstance(stored, int) and not isinstance(stored, bool) and 1 <= stored <= 8:
@@ -64,14 +52,7 @@ def _recorded_orientation(handle: Image.Image, exif) -> int:
 
 
 def _heif_pixels_already_turned(handle: Image.Image) -> bool:
-    """Mówi, czy dekoder HEIF oddał piksele już po obrocie kontenera.
-
-    iPhone zapisuje ten sam obrót dwa razy: w pudełku `irot` albo `imir`
-    oraz w tagu EXIF. Libheif stosuje pudełko przy dekodowaniu, więc
-    szerokość i wysokość są już takie jak na wyświetlaczu. Drugie
-    zastosowanie tagu położyłoby portret na boku. Brak kontenera HEIF,
-    albo kontener bez obrotu, zostawia obrót samemu tagowi, jak w JPEG.
-    """
+    """Mówi, czy dekoder HEIF oddał piksele już po obrocie kontenera."""
 
     heif_file = getattr(handle, "_heif_file", None)
     if heif_file is None:
@@ -99,11 +80,7 @@ def _heif_pixels_already_turned(handle: Image.Image) -> bool:
 
 
 def _equivalent_focal_length(exif) -> float | None:
-    """Czyta ekwiwalent ogniskowej 35 mm. Zero i brak tagu dają pusty wynik.
-
-    Tag leży w podkatalogu Exif. Gdy biblioteka nie umie go otworzyć,
-    funkcja próbuje jeszcze głównego katalogu i w razie porażki zwraca `None`.
-    """
+    """Czyta ekwiwalent ogniskowej 35 mm."""
     try:
         ifd = exif.get_ifd(IFD.Exif)
     except (KeyError, ValueError, AttributeError):
@@ -123,16 +100,7 @@ def _equivalent_focal_length(exif) -> float | None:
 
 
 def load_image(source: bytes | bytearray | str | Path) -> InputImage:
-    """Obraca piksele według tagu orientacji i zostawia tylko dozwolone metadane.
-
-    `source` to ścieżka, bajty pliku albo obiekt z metodą `read`.
-    Przyjmowane są JPEG, PNG, WebP, BMP, TIFF oraz HEIC i HEIF.
-    Z EXIF używane są wyłącznie orientacja i ekwiwalent ogniskowej 35 mm.
-    Gdy kontener HEIF już obrócił piksele, tag nie jest stosowany drugi raz.
-    Kadr o krótszym boku poniżej 32 pikseli albo bez trzech kanałów jest błędem.
-    Gdy profil nie pozwala na krzywą sRGB, `linear` jest puste, a `refusal`
-    ma wartość `profil`. Macierz kamery i tak jest liczona, jeśli ekwiwalent był.
-    """
+    """Obraca piksele według tagu orientacji i zostawia tylko dozwolone metadane."""
     handle = _open_image(source)
     try:
         exif = handle.getexif()
@@ -165,11 +133,7 @@ def load_image(source: bytes | bytearray | str | Path) -> InputImage:
 
 
 def preview_jpeg(image: InputImage, quality: int = 80) -> bytes:
-    """Zwraca JPEG kadru po obrocie, bez bloku EXIF.
-
-    Służy tylko do rysowania znaczników na tym samym układzie pikseli,
-    w którym detektor podał współrzędne. Metadane źródła nie są kopiowane.
-    """
+    """Zwraca JPEG kadru po obrocie, bez bloku EXIF."""
     buffer = io.BytesIO()
     Image.fromarray(image.encoded, mode="RGB").save(buffer, format="JPEG", quality=quality)
     return buffer.getvalue()

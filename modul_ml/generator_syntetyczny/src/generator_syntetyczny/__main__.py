@@ -1,10 +1,3 @@
-"""Wiersz poleceń generatora.
-
-Z katalogu `modul_ml/generator_syntetyczny`:
-
-    python uruchom.py
-"""
-
 from pathlib import Path
 import argparse
 
@@ -14,15 +7,7 @@ from generator_syntetyczny.frame import FIELD_MAX_DEG, FIELD_MIN_DEG, check_fiel
 
 
 def main(argv=None) -> int:
-    """Czyta argumenty, ładuje katalogi i zapisuje zestaw.
-
-    Domyślnie jest 500 kadrów, ziarno 1 i katalog `wyniki`. Figury biorą się
-    z `dane/figury_western.json`. Limit magnitudy jest 6,5. Zaostrzenie go
-    flagą pomija figury, które nie mają już żadnej gwiazdy, i wypisuje je
-    na końcu. Nie obcina listy 88 etykiet. `--field-min` i `--field-max`
-    ograniczają poziomą szerokość kadru w stopniach, zanim cokolwiek zostanie
-    zapisane. Zła para kończy program, zanim generator ruszy gwiazdy.
-    """
+    """Czyta argumenty, ładuje katalogi i zapisuje zestaw."""
 
     parser = argparse.ArgumentParser(
         description="Generuje kadry syntetyczne w formacie wyjścia Modelu A."
@@ -83,13 +68,7 @@ def main(argv=None) -> int:
     print(f"gwiazd jaśniejszych niż {magnitude_limit}: {len(stars.hip)}")
 
     def progress(number, count, target_id):
-        """Wypisuje co dwudziesty piąty kadr i ostatni, razem z figurą celu.
-
-        Mały zestaw wypisuje co dwudziesty piąty kadr. Od tysiąca kadrów
-        wiersz idzie co tysiąc, żeby dwieście tysięcy nie zalało konsoli.
-        Ostatni kadr jest wypisywany zawsze. Bez tego wiersza nie widać,
-        czy liczenie idzie, ani która figura właśnie powstała.
-        """
+        """Wypisuje co dwudziesty piąty kadr i ostatni, razem z figurą celu."""
 
         step = 25 if count < 1000 else 1000
         if number == count or number % step == 0:

@@ -1,26 +1,4 @@
-"""Trzy warstwy przekazu wiadomości i liniowe głowy modelu B.
-
-Procedura, sekcja 4.2, ustala kształt, którego nie wolno tu poszerzyć:
-trzy warstwy, stan 64, MLP wiadomości o wyjściu 64, agregacja sumą,
-połączenie rezydualne od drugiej warstwy. Mediana skoków na zbiorze
-odbioru wynosi 2, więc grafu się nie skraca i czwartej warstwy się nie
-dokłada. Brak pliku pomiaru zatrzymuje pętlę uczącą, nie ten moduł:
-sam obiekt sieci da się zbudować w teście, a wagi z takiego obiektu
-nie są odbiorem, dopóki pętla nie zapisze obok nich mediany.
-
-Wiadomość skleja stan sąsiada z czterema kątami krawędzi i puszcza to
-przez MLP. Nie jest to GATv2: tam kąt wchodzi tylko do wagi uwagi,
-a do klasyfikatora jedzie sama jasność sąsiada. Geometria ma być treścią
-wiadomości, nie skalarem przy sklejaniu jasności.
-
-Warstwa nie dziedziczy po bibliotece grafowej. Operacja to sklejenie,
-dwie mapy liniowe i suma na indeksach. Osobna zależność zasłoniłaby
-właśnie ten wzór, a przy 27675 wagach nic by nie przyspieszyła.
-
-Czwarta głowa, obecność figury, jest jedną wspólną mapą liniową z 64
-wejściami i jednym wyjściem. Nie jest czwartą warstwą przekazu. Czyta
-stan po trzeciej warstwie i nie wysyła nic z powrotem do grafu.
-"""
+"""Trzy warstwy przekazu wiadomości i liniowe głowy modelu B."""
 
 from dataclasses import dataclass
 
@@ -43,23 +21,7 @@ PRESENCE_TOP = 5
 
 @dataclass(frozen=True)
 class HeadLogits:
-    """Logity jednego kadru, jeszcze przed sigmoidem.
-
-    `figures` ma kształt [N, 88], w kolejności `figury_western`. `noise`
-    i `field` mają kształt [N]. `presence` ma kształt [88]: jeden logit
-    na figurę, nie na punkt. Sigmoid jest w stracie (w postaci stabilnej,
-    razem z logarytmem) i drugi raz przy puli trójek. Trzymanie go w tym
-    obiekcie dawałoby podwójne nasycenie: logit bliski zera albo jedynce
-    traci gradient, zanim entropia zdąży go użyć.
-
-    Głowa szumu i głowa gwiazdy pola nie wracają do grafu. Następna warstwa
-    czyta stan sprzed głów, nie ich logit. Na wnioskowaniu pula też ich
-    nie czyta. Są w tym obiekcie, bo strata treningowa ich potrzebuje,
-    a nie dlatego, że filtrują figurę.
-
-    Logit obecności też nie wraca do grafu. Mówi tylko, czy szczyt listy
-    tej figury jest na tyle zwarty, żeby w ogóle składać z niej trójki.
-    """
+    """Logity jednego kadru, jeszcze przed sigmoidem."""
 
     figures: Tensor
     noise: Tensor
@@ -68,32 +30,10 @@ class HeadLogits:
 
 
 class MessageLayer(nn.Module):
-    """Jedna warstwa: MLP na (stan sąsiada, kąty), potem suma na celu.
-
-    `state_width` jest szerokością stanu, który warstwa dostaje. Pierwsza
-    warstwa dostaje 2, bo stanem wejściowym jest cecha (m − m10, bit).
-    Druga i trzecia dostają 64, bo stanem jest wyjście poprzedniej warstwy.
-    Wektor kątów ma zawsze 4 liczby i między warstwami się nie przelicza.
-
-    MLP to dwie mapy liniowe z ReLU między nimi. Jedna mapa liniowa nie
-    jest MLP. ReLU na wyjściu wiadomości procedura pomija: po nim każda
-    ujemna współrzędna znikłaby przed sumą, a suma ma nieść także znak.
-    ReLU w środku jest po to, żeby dwie mapy nie złożyły się w jedną.
-
-    `residual` jest fałszem tylko na pierwszej warstwie. Dodanie stanu
-    o szerokości 2 do sumy o szerokości 64 nie jest określone. Uczona
-    projekcja, która by to umożliwiła, byłaby dodatkową mapą poza wzorem
-    „stan sprzed warstwy plus zagregowane wiadomości”. Od drugiej warstwy
-    oba składniki mają szerokość 64 i dodają się bez macierzy na skrócie.
-    """
+    """Jedna warstwa: MLP na (stan sąsiada, kąty), potem suma na celu."""
 
     def __init__(self, state_width: int, *, residual: bool) -> None:
-        """Buduje dwie mapy liniowe wiadomości i zapamiętuje, czy stan się dodaje.
-
-        `state_width` jest szerokością stanu wchodzącego do warstwy.
-        `residual` jest prawdą od drugiej warstwy, gdy stan i suma wiadomości
-        mają tę samą szerokość i wolno je dodać bez dodatkowej macierzy.
-        """
+        """Buduje dwie mapy liniowe wiadomości i zapamiętuje, czy stan się dodaje."""
 
         super().__init__()
         if state_width < 1:
@@ -113,21 +53,7 @@ class MessageLayer(nn.Module):
         )
 
     def forward(self, state: Tensor, source: Tensor, target: Tensor, angles: Tensor) -> Tensor:
-        """Liczy nowy stan każdego węzła.
-
-        `source` jest węzłem, od którego wiadomość wychodzi, `target`
-        węzłem, który ją sumuje. Taka jest kolejność w grafie triangulacji:
-        pierwsza liczba pary to źródło wiadomości, druga to cel. Stan
-        sklejany z kątami jest stanem źródła, czyli sąsiada z punktu
-        widzenia celu. Stan celu na tej warstwie do wiadomości nie wchodzi.
-
-        Przy pustej liście krawędzi suma zostaje zerem. Na pierwszej
-        warstwie cały stan jest wtedy zerem. Na kolejnej zero dodaje się
-        do stanu dotychczasowego, więc węzeł bez sąsiada trzyma to, co
-        już zebrał. Triangulacja przy co najmniej trzech punktach daje
-        krawędzie w obie strony. Pusta lista zdarza się na kadrze, którego
-        pętla i tak nie uczy, bo graf został odmówiony.
-        """
+        """Liczy nowy stan każdego węzła."""
 
         if state.ndim != 2 or state.shape[1] != self.state_width:
             raise ValueError(
@@ -163,42 +89,7 @@ class MessageLayer(nn.Module):
 
 
 class ModelB(nn.Module):
-    """Sieć kadru: trzy przekazy, trzy głowy punktowe i jedna głowa obecności.
-
-    Kolejność warstw jest związana z szerokością. `message_1` czyta cechę
-    [N, 2] i oddaje stan [N, 64] bez zejścia rezydualnego. `message_2`
-    i `message_3` czytają ten stan, dodają do niego sumę swoich wiadomości
-    i nie zmieniają szerokości. Te dwie warstwy nie dzielą wag. Wspólne
-    wagi byłyby jedną funkcją stosowaną dwa razy, a procedura mówi o trzech
-    warstwach, nie o jednej warstwie w pętli.
-
-    Po trzeciej warstwie stan idzie na trzy osobne mapy liniowe: 88 figur,
-    szum, gwiazda pola. Osobna mapa, a nie jeden rząd 90 logitów zapisany
-    bez nazwy, zostawia w pliku wag trzy głowy, których wymaga odbiór.
-    Matematycznie jest to ten sam rodzaj przekształcenia. Nie ma tu drugiego
-    MLP. Kolejna nieliniowość byłaby czwartą głębokością, a pomiar skoków
-    dopuścił trzy warstwy przekazu, nie trzy warstwy plus klasyfikator
-    o własnej głębokości.     Mapa liniowa jest najmniejszym sposobem, żeby
-    ze stanu zrobić logit. Sama skoku po grafie nie dodaje.
-
-    Czwarta mapa, obecność, też jest liniowa i też nie dokłada skoku po grafie.
-    Wejściem nie jest stan jednego punktu, tylko średnia szczytu listy danej
-    figury. Szerokość szczytu jest liczbą gwiazd figury w katalogu, nie więcej
-    niż pięć. Jedna mapa obsługuje wszystkie 88 figur, bo pytanie przy każdej
-    jest to samo: czy szczyt o jej własnej szerokości jest zwarty.
-
-    Własna jasność węzła nie wchodzi do jego stanu na pierwszej warstwie.
-    Wchodzi do wiadomości, którą ten węzeł wysyła sąsiadom. Krawędź jest
-    zapisana w obie strony, więc na drugiej warstwie sąsiad odsyła stan
-    złożony już z tej wiadomości. Od trzeciej warstwy logit węzła zależy
-    i od własnej cechy, i od kątów na ścieżce. Tak działa przekaz bez
-    dodatkowej mapy „ja do siebie”, której procedura nie wymienia.
-
-    Wartownik kąta −1 jest zwykłą współrzędną wejścia. Zero byłoby legalnym
-    kątem trójkąta zdegenerowanego, więc otoczka dostała inną liczbę.
-    Zamiana −1 na uczony znacznik byłaby drugim kanałem obok tego, który
-    już jest w pliku grafu.
-    """
+    """Sieć kadru: trzy przekazy, trzy głowy punktowe i jedna głowa obecności."""
 
     def __init__(self) -> None:
         """Składa trzy warstwy przekazu oraz głowy figur, szumu, pola i obecności.
@@ -227,13 +118,7 @@ class ModelB(nn.Module):
         )
 
     def assign_star_counts(self, counts: tuple[int, ...] | list[int]) -> None:
-        """Ustawia szerokość szczytu obecności z liczby gwiazd w katalogu.
-
-        Figura o dwóch gwiazdach uśrednia dwa stany, o trzech trzy, o czterech
-        cztery. Od pięciu gwiazd wzwyż zostaje pięć, czyli dotychczasowy szczyt.
-        Bufor jedzie w pliku wag, więc wczytana sieć pamięta szerokości bez
-        ponownego czytania katalogu. Wywołanie bez katalogu zostawia same piątki.
-        """
+        """Ustawia szerokość szczytu obecności z liczby gwiazd w katalogu."""
 
         if len(counts) != FIGURE_COUNT:
             raise ValueError(
@@ -260,23 +145,7 @@ class ModelB(nn.Module):
         *,
         auxiliary: bool = True,
     ) -> HeadLogits:
-        """Przepuszcza jeden kadr i zwraca logity.
-
-        `features` ma kształt [N, 2], `source` i `target` kształt [E],
-        `angles` kształt [E, 4]. N jest liczbą punktów pliku Modelu A.
-        Funkcja nie przyjmuje numeru HIP, piksela ani macierzy K. Tożsamość
-        gwiazdy i skala kadru nie są cechą tej sieci. K zostało zużyte
-        przy budowie kierunków, zanim powstały kąty.
-
-        Wynik to logity. Próg obecności nie jest w tej funkcji. Pula trójek
-        nakłada go później, na sigmoidzie obecności, i robi to poza grafem wag.
-
-        `auxiliary` równe False pomija mnożenie przez głowę szumu i głowę
-        gwiazdy pola. Rozpoznanie zdjęcia tych liczb nie czyta. Uczenie
-        zostawia wartość domyślną, więc strata nadal dostaje oba logity.
-        Przy False w obiekcie wyniku stoją zera o kształcie [N]. Nie są
-        logitem i nie wolno ich czytać jak odpowiedzi sieci.
-        """
+        """Przepuszcza jeden kadr i zwraca logity."""
 
         if features.ndim != 2 or features.shape[1] != NODE_FEATURES:
             raise ValueError(
@@ -300,25 +169,7 @@ class ModelB(nn.Module):
         )
 
     def _presence_logits(self, state: Tensor, figure_logits: Tensor) -> Tensor:
-        """Zamienia stan po trzeciej warstwie na 88 logitów obecności.
-
-        Dla każdej figury punkty są ustawiane malejąco po logice tej figury.
-        Branych jest tyle najwyższych stanów, ile mówi bufor szerokości tej
-        figury. Gdy punktów na kadrze jest mniej, średnia bierze wszystkie.
-        Średnia tych stanów ma z powrotem szerokość 64. Wspólna warstwa
-        liniowa zamienia tę średnią na jeden logit.
-
-        Sortowanie wybiera, które stany wchodzą do średniej, i ten wybór
-        nie przenosi gradientu do logitu użytego jako klucz sortowania.
-        Gradient idzie przez same stany, które zostały wybrane, oraz przez
-        wagi wspólnej warstwy. Który punkt jest wierzchołkiem, uczy entropia
-        węzłowa i kara listy. Ta głowa uczy się, czy tak wybrany szczyt
-        wygląda jak figura obecna na kadrze.
-
-        Pusty kadr nie ma stanu do uśrednienia. Pętla i tak nie woła sieci
-        na odmowie grafu. Wywołanie z zerem punktów jest błędem wołającego,
-        a nie cichym logitem zero.
-        """
+        """Zamienia stan po trzeciej warstwie na 88 logitów obecności."""
 
         if state.ndim != 2 or state.shape[1] != WIDTH:
             raise ValueError(

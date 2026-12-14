@@ -1,12 +1,6 @@
 """Uruchamia trening z pliku konfiguracji.
-
-Z katalogu `serwisy/model_b_trening`:
-
     python uruchom.py
     python uruchom.py --config konfiguracja_treningu.json
-
-Kod wyjścia 0 znaczy, że wagi są zapisane.
-Kod 1 jest odmową startu albo błędem danych: brak kadrów, zła etykieta.
 """
 
 import sys

@@ -1,5 +1,4 @@
 """Zdania, które uczeń czyta przy kodzie zakończenia albo odmowy.
-
 Słownik jest jedynym miejscem tych zdań. Trasa i ekran nie składają ich
 z nazwy wyjątku. Zdanie nie zawiera ścieżki na dysku ani nazwy błędu programu.
 """
@@ -24,10 +23,6 @@ SENTENCES: dict[str, str] = {
 
 
 def sentence(code: str) -> str:
-    """Zwraca polskie zdanie przypisane do kodu.
-
-    Nieznany kod dostaje zdanie o niedokończonej analizie, a nie sam kod.
-    Uczeń nie widzi wtedy nazwy, której nie ma w słowniku.
-    """
+    """Zwraca polskie zdanie przypisane do kodu."""
 
     return SENTENCES.get(code, SENTENCES["INTERNAL"])

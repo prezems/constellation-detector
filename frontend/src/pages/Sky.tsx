@@ -1,11 +1,5 @@
-/**
  * Niebo: przyjęcie zdjęcia, pytanie o figurę i galeria niżej.
- *
- * JPEG nie jest rysowany ponownie. Zasady czyta przy zakładaniu konta.
- * Podgląd pliku widać od razu. Linie wchodzą dopiero po przypuszczeniu
- * i po zakończonej analizie. Gdy analiza już się skończyła w czasie wyboru,
- * fali nie ma: od razu widać rysunek.
- */
+
 
 import { useEffect, useRef, useState } from "react";
 

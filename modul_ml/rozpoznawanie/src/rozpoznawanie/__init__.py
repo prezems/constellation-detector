@@ -1,12 +1,4 @@
-"""Rozpoznawanie: listy kandydatów modelu B z grafu po triangulacji.
-
-Publiczne wejście to `recognize` na tekście kontraktu `model_b_graf 1`
-oraz `render_pool`, gdy listy mają wylądować w pliku `model_b_pula 1`.
-Wagi domyślnie biorą się z `load_rules`. Moduł nie liczy triangulacji,
-nie liczy obrotu i nie nadaje numeru katalogowego gwiazdy.
-
-Opis przebiegu, progów i podglądu jest w `dokumentacja.md` obok tego pakietu.
-"""
+"""Rozpoznawanie: listy kandydatów modelu B z grafu po triangulacji."""
 
 import rozpoznawanie.sciezki  # noqa: F401
 from rozpoznawanie.odczyt import GraphRecord, read_graph

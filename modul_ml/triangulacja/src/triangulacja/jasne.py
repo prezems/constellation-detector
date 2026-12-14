@@ -1,10 +1,4 @@
-"""Jedna liczba najjaśniejszych detekcji, wspólna dla grafu i dla solvera.
-
-Osiemdziesiąt zostawia w szerokim kadrze kilka figur, a nie wpuszcza słabych
-gwiazd pola między jasne wierzchołki. Plik krótszy wchodzi w całości.
-Ta sama funkcja tnie etykiety treningu, więc wiersz sieci i wiersz
-weryfikacji zostają tą samą gwiazdą.
-"""
+"""Jedna liczba najjaśniejszych detekcji, wspólna dla grafu i dla solvera."""
 
 import numpy as np
 
@@ -14,14 +8,7 @@ JASNE_PUNKTY = 80
 
 
 def wybrane_wiersze(fluxes, limit: int = JASNE_PUNKTY) -> tuple[int, ...]:
-    """Zwraca numery wierszy najjaśniejszych punktów, w kolejności pliku.
-
-    `fluxes` jest strumieniem w kolejności detekcji. Jaśniejszy punkt ma
-    większy strumień. Przy remisie zostaje wcześniejszy wiersz, bo
-    sortowanie jest stabilne. Wynik nie jest przestawiony według jasności:
-    węzeł i jest i-tym zostawionym wierszem pliku. `limit` równy osiemdziesięciu
-    jest domyślną liczbą z tego modułu. Krótsza lista wchodzi w całości.
-    """
+    """Zwraca numery wierszy najjaśniejszych punktów, w kolejności pliku."""
 
     values = np.asarray(list(fluxes), dtype=np.float64)
     count = int(values.shape[0])

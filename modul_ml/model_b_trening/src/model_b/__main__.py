@@ -9,11 +9,7 @@ from model_b.petla import train
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Czyta konfigurację, uczy wagi i zwraca kod wyjścia.
-
-    Błąd danych kończy się kodem 1 oraz komunikatem na stderr.
-    Kod 0 znaczy, że wagi są w pliku wskazanym na stdout.
-    """
+    """Czyta konfigurację, uczy wagi i zwraca kod wyjścia."""
 
     parser = argparse.ArgumentParser(description="Trening modelu B na syntetyce.")
     parser.add_argument(
